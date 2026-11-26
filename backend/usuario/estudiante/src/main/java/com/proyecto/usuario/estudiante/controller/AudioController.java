@@ -11,7 +11,8 @@ import org.springframework.web.multipart.MultipartFile;
 
 import java.io.IOException;
 
-// T-413 (US-13): la tablet sube la grabación de la lectura (multipart: audio + lecturaId)
+// T-413 (US-13): la tablet sube la grabación de la lectura (multipart: audio + lecturaId).
+// origen = "lectura" (por defecto, apps anteriores) o "fragmento" (libro del Minedu asignado)
 @RestController
 @RequestMapping("/api/estudiante/niveles")
 public class AudioController {
@@ -30,8 +31,9 @@ public class AudioController {
             @PathVariable int nivelId,
             @RequestHeader(value = HttpHeaders.AUTHORIZATION, required = false) String authorization,
             @RequestParam long lecturaId,
+            @RequestParam(defaultValue = "lectura") String origen,
             @RequestPart("audio") MultipartFile audio) throws IOException {
         long estudianteId = autenticador.estudianteDe(authorization);
-        return audioService.recibir(estudianteId, nivelId, lecturaId, audio.getBytes());
+        return audioService.recibir(estudianteId, nivelId, origen, lecturaId, audio.getBytes());
     }
 }

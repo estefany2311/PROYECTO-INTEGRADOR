@@ -64,7 +64,7 @@ class AudioServiceTest {
         AudioRecibidoResponse respuesta = service.recibir(7L, 1, 3L, audio);
 
         assertEquals(new AudioRecibidoResponse(50L, 1, 3L, 4_000, AudioService.PROCESANDO), respuesta);
-        verify(evidencias).registrarLectura(50L, 3L, "Había una vez un cóndor.", 4_000, audio.length, AHORA);
+        verify(evidencias).registrarLectura(50L, 3L, null, null, "Había una vez un cóndor.", 4_000, audio.length, AHORA);
         verify(almacen, never()).borrar(any());
         verify(eventos).publishEvent(new AudioRecibido(50L, "est_7/nivel_1.wav"));   // T-416: manda a transcribir
     }
@@ -119,5 +119,56 @@ class AudioServiceTest {
         assertThrows(AudioInvalidoException.class, () -> service.recibir(7L, 1, 3L, wav(300)));
 
         verifyNoInteractions(almacen, evidencias, eventos);
+    }
+
+    // Fragmentos del Minedu (módulo docente): el texto sale de fragmento_docente y se guarda como fragmento
+    @Test
+    void unFragmentoSeGuardaConSuIdYLaTareaDelDocente() {
+        byte[] audio = wav(4_000);
+        Lectura fragmento = new Lectura(12, "El zorro y el cuy", "El zorro corría por el campo.", "lectura", 2, null);
+        when(niveles.detalle(7L, 1)).thenReturn(nivel("lectura"));
+        when(lecturas.fragmentoPorId(12L)).thenReturn(Optional.of(fragmento));
+        when(lecturas.asignacionDe(7L, "fragmento", 12L)).thenReturn(Optional.of(40L));
+        when(almacen.guardar(7L, 1, audio)).thenReturn("est_7/nivel_1.wav");
+        when(evidencias.crearAudio(7L, 1, "est_7/nivel_1.wav", AHORA)).thenReturn(51L);
+
+        AudioRecibidoResponse respuesta = service.recibir(7L, 1, "fragmento", 12L, audio);
+
+        assertEquals("fragmento", respuesta.origen());
+        verify(evidencias).registrarLectura(51L, null, 12L, 40L, "El zorro corría por el campo.", 4_000, audio.length, AHORA);
+        verify(lecturas, never()).porId(anyLong());
+    }
+
+    @Test
+    void unaLecturaAsignadaGuardaLaTarea() {
+        byte[] audio = wav(4_000);
+        when(niveles.detalle(7L, 1)).thenReturn(nivel("lectura"));
+        when(lecturas.porId(3L)).thenReturn(Optional.of(LECTURA));
+        when(lecturas.asignacionDe(7L, "lectura", 3L)).thenReturn(Optional.of(33L));
+        when(almacen.guardar(7L, 1, audio)).thenReturn("est_7/nivel_1.wav");
+        when(evidencias.crearAudio(7L, 1, "est_7/nivel_1.wav", AHORA)).thenReturn(52L);
+
+        service.recibir(7L, 1, "lectura", 3L, audio);
+
+        verify(evidencias).registrarLectura(52L, 3L, null, 33L, "Había una vez un cóndor.", 4_000, audio.length, AHORA);
+    }
+
+    @Test
+    void fragmentoQueNoExisteResponde404() {
+        when(niveles.detalle(7L, 1)).thenReturn(nivel("lectura"));
+        when(lecturas.fragmentoPorId(99L)).thenReturn(Optional.empty());
+
+        assertThrows(LecturaNoEncontradaException.class, () -> service.recibir(7L, 1, "fragmento", 99L, wav(4_000)));
+
+        verifyNoInteractions(almacen, evidencias, eventos);
+    }
+
+    @Test
+    void origenDesconocidoEsUnError() {
+        when(niveles.detalle(7L, 1)).thenReturn(nivel("lectura"));
+
+        assertThrows(AudioInvalidoException.class, () -> service.recibir(7L, 1, "cuento", 3L, wav(4_000)));
+
+        verifyNoInteractions(lecturas, almacen, evidencias, eventos);
     }
 }

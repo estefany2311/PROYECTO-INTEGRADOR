@@ -6,6 +6,7 @@ import com.proyecto.usuario.estudiante.event.AudioRecibido;
 import com.proyecto.usuario.estudiante.exception.AudioInvalidoException;
 import com.proyecto.usuario.estudiante.exception.LecturaNoEncontradaException;
 import com.proyecto.usuario.estudiante.model.Lectura;
+import com.proyecto.usuario.estudiante.model.TextoParaLeer;
 import com.proyecto.usuario.estudiante.repository.EvidenciaRepository;
 import com.proyecto.usuario.estudiante.repository.LecturaRepository;
 import org.springframework.context.ApplicationEventPublisher;
@@ -41,23 +42,37 @@ public class AudioService {
         this.reloj = reloj;
     }
 
-    @Transactional
+    // Para quien la llamaba antes: el texto era siempre una lectura del catálogo
     public AudioRecibidoResponse recibir(long estudianteId, int nivelId, long lecturaId, byte[] audio) {
+        return recibir(estudianteId, nivelId, TextoParaLeer.LECTURA, lecturaId, audio);
+    }
+
+    // origen: "lectura" o "fragmento"; textoId es el id en esa tabla
+    @Transactional
+    public AudioRecibidoResponse recibir(long estudianteId, int nivelId, String origen, long textoId, byte[] audio) {
         NivelDetalleResponse nivel = niveles.detalle(estudianteId, nivelId);   // 404 o 403 si no puede entrar
         if ("escritura".equals(nivel.tipoReto())) {
             throw new AudioInvalidoException("Este nivel es de escritura, no de lectura en voz alta");
         }
-        Lectura lectura = lecturas.porId(lecturaId).orElseThrow(LecturaNoEncontradaException::new);
+        boolean fragmento = TextoParaLeer.FRAGMENTO.equals(origen);
+        if (!fragmento && !TextoParaLeer.LECTURA.equals(origen)) {
+            throw new AudioInvalidoException("El origen debe ser lectura o fragmento");
+        }
+        Lectura lectura = (fragmento ? lecturas.fragmentoPorId(textoId) : lecturas.porId(textoId))
+                .orElseThrow(LecturaNoEncontradaException::new);
         long duracionMs = validador.validar(audio);
+        // Si era una tarea del docente, se guarda para devolverle el mismo asignacionId en el resultado
+        Long asignacionId = lecturas.asignacionDe(estudianteId, origen, textoId).orElse(null);
 
         // T-414: primero el archivo; si falla la base se borra para no dejar audios sueltos
         String clave = almacen.guardar(estudianteId, nivelId, audio);
         try {
             LocalDateTime ahora = LocalDateTime.now(reloj);
             long evidenciaId = evidencias.crearAudio(estudianteId, nivelId, clave, ahora);
-            evidencias.registrarLectura(evidenciaId, lecturaId, lectura.texto(), duracionMs, audio.length, ahora);
+            evidencias.registrarLectura(evidenciaId, fragmento ? null : textoId, fragmento ? textoId : null,
+                    asignacionId, lectura.texto(), duracionMs, audio.length, ahora);
             eventos.publishEvent(new AudioRecibido(evidenciaId, clave));   // T-416: Whisper empieza al confirmar
-            return new AudioRecibidoResponse(evidenciaId, nivelId, lecturaId, duracionMs, PROCESANDO);
+            return new AudioRecibidoResponse(evidenciaId, nivelId, textoId, duracionMs, PROCESANDO, origen);
         } catch (RuntimeException e) {
             almacen.borrar(clave);
             throw e;

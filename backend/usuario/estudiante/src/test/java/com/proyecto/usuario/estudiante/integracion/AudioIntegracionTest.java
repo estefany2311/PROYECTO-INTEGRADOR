@@ -120,7 +120,7 @@ class AudioIntegracionTest {
                 .andExpect(jsonPath("$.estado").value("procesando"));
 
         assertEquals(1, audiosGuardados());
-        verify(evidencias).registrarLectura(eq(50L), eq(5L), eq("Había una vez un cóndor."), eq(3000L), anyInt(), any());
+        verify(evidencias).registrarLectura(eq(50L), eq(5L), isNull(), isNull(), eq("Había una vez un cóndor."), eq(3000L), anyInt(), any());
         // T-424: Whisper escuchó todo el texto, así que la precisión es 100 y no hay palabras a mejorar
         verify(evidencias).guardarResultado(eq(50L), eq(ESCUCHADO), argThat(p -> p.precision() == 100 && p.aprobado()), any(), any());
         verify(evidencias).copiarAEvidencia(50L, "Había una vez un cóndor", 100, "");

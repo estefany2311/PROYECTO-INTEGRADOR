@@ -47,14 +47,18 @@ public class EvidenciaRepository {
                 .single();
     }
 
-    public void registrarLectura(long evidenciaId, long lecturaId, String textoLectura,
-                                 long duracionMs, int tamanoBytes, LocalDateTime ahora) {
+    // Uno de los dos: lecturaId (catálogo) o fragmentoId (fragmento del docente). asignacionId puede ser null
+    public void registrarLectura(long evidenciaId, Long lecturaId, Long fragmentoId, Long asignacionId,
+                                 String textoLectura, long duracionMs, int tamanoBytes, LocalDateTime ahora) {
         jdbc.sql("""
-                        INSERT INTO evidencia_lectura (evidencia_id, lectura_id, texto_lectura, duracion_ms, tamano_bytes, creado_en)
-                        VALUES (:id, :lectura, :texto, :duracion, :tamano, :ahora)
+                        INSERT INTO evidencia_lectura (evidencia_id, lectura_id, fragmento_id, asignacion_id,
+                                                       texto_lectura, duracion_ms, tamano_bytes, creado_en)
+                        VALUES (:id, :lectura, :fragmento, :asignacion, :texto, :duracion, :tamano, :ahora)
                         """)
                 .param("id", evidenciaId)
                 .param("lectura", lecturaId)
+                .param("fragmento", fragmentoId)
+                .param("asignacion", asignacionId)
                 .param("texto", textoLectura)
                 .param("duracion", duracionMs)
                 .param("tamano", tamanoBytes)
@@ -72,7 +76,8 @@ public class EvidenciaRepository {
                         """)
                 .param("id", evidenciaId)
                 .query((rs, n) -> new DatosLectura(rs.getLong("estudiante_id"), rs.getInt("nivel_id"),
-                        rs.getLong("lectura_id"), rs.getString("texto_lectura"), rs.getLong("duracion_ms")))
+                        rs.getLong("lectura_id"),   // 0 si era un fragmento; calificar solo usa el texto
+                        rs.getString("texto_lectura"), rs.getLong("duracion_ms")))
                 .optional();
     }
 
@@ -140,9 +145,11 @@ public class EvidenciaRepository {
                         SELECT el.evidencia_id, e.nivel_id, el.estado_ia, el.transcripcion,
                                el.precision_pct, el.correctas, el.evaluadas, el.cobertura_pct, el.umbral_pct,
                                el.aprobado, el.estrellas, el.puntos, el.nivel_desbloqueado, n.nombre AS nivel_nombre,
-                               (SELECT a.id FROM asignacion a
-                                WHERE a.estudiante_id = e.estudiante_id AND a.lectura_id = el.lectura_id
-                                ORDER BY a.fecha_asignacion DESC, a.id DESC LIMIT 1) AS asignacion_id
+                               -- la tarea guardada al subir; las evidencias anteriores la buscan por lectura_id
+                               COALESCE(el.asignacion_id,
+                                        (SELECT a.id FROM asignacion a
+                                         WHERE a.estudiante_id = e.estudiante_id AND a.lectura_id = el.lectura_id
+                                         ORDER BY a.fecha_asignacion DESC, a.id DESC LIMIT 1)) AS asignacion_id
                         FROM evidencia_lectura el
                         JOIN evidencia e ON e.id = el.evidencia_id
                         LEFT JOIN nivel n ON n.id = el.nivel_desbloqueado
