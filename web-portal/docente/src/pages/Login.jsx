@@ -1,11 +1,13 @@
 import { useState } from "react";
 import { iniciarSesion } from "../auth";
+import Koala from "../components/Koala";
 
 // Login docente: usa las cuentas que crea el administrador. Al entrar, App
 // detecta la sesión y muestra el portal.
 export default function Login() {
   const [usuario, setUsuario] = useState("");
   const [contrasena, setContrasena] = useState("");
+  const [verContrasena, setVerContrasena] = useState(false);
   const [error, setError] = useState(null);
   const [enviando, setEnviando] = useState(false);
 
@@ -28,48 +30,78 @@ export default function Login() {
   };
 
   return (
-    <main className="login-page">
-      <form className="panel login-card" onSubmit={entrar} noValidate>
-        <span className="login-icono" aria-hidden="true">
-          <i className="bi bi-mortarboard-fill" />
-        </span>
-        <h1 className="login-titulo">Portal Docente</h1>
-        <p className="login-sub">Ingresa con la cuenta que te dio el administrador.</p>
-
-        {error && (
-          <div className="alert alert-danger" role="alert">
-            {error}
+    <div className="login-pagina">
+      <main className="login-cuadro">
+        {/* lado de la marca: la mascota y el nombre */}
+        <section className="login-marca" aria-label="Yalliq, portal docente">
+          <div className="login-halo">
+            <div>
+              <Koala size={230} className="login-koala" />
+            </div>
           </div>
-        )}
+          <p className="login-nombre">
+            Yalliq
+            <small>Portal docente</small>
+          </p>
+        </section>
 
-        <label htmlFor="login-usuario" className="form-label fw-semibold">
-          Usuario
-        </label>
-        <input
-          id="login-usuario"
-          className="form-control mb-3"
-          autoComplete="username"
-          autoCapitalize="none"
-          value={usuario}
-          onChange={(ev) => setUsuario(ev.target.value)}
-        />
+        <section className="login-lado-form">
+          <form className="login-form" onSubmit={entrar} noValidate>
+            <h1>Bienvenido, docente</h1>
 
-        <label htmlFor="login-contrasena" className="form-label fw-semibold">
-          Contraseña
-        </label>
-        <input
-          id="login-contrasena"
-          type="password"
-          className="form-control mb-4"
-          autoComplete="current-password"
-          value={contrasena}
-          onChange={(ev) => setContrasena(ev.target.value)}
-        />
+            {error && (
+              <div className="alert alert-danger" role="alert">
+                {error}
+              </div>
+            )}
 
-        <button type="submit" className="btn btn-primary w-100" disabled={enviando}>
-          {enviando ? "Ingresando…" : "Iniciar sesión"}
-        </button>
-      </form>
-    </main>
+            <label htmlFor="login-usuario" className="form-label">
+              Usuario
+            </label>
+            <div className="login-campo">
+              <i className="bi bi-person" aria-hidden="true" />
+              <input
+                id="login-usuario"
+                placeholder="Tu usuario"
+                autoComplete="username"
+                autoCapitalize="none"
+                value={usuario}
+                onChange={(ev) => setUsuario(ev.target.value)}
+              />
+            </div>
+
+            <label htmlFor="login-contrasena" className="form-label">
+              Contraseña
+            </label>
+            <div className="login-campo">
+              <i className="bi bi-lock" aria-hidden="true" />
+              <input
+                id="login-contrasena"
+                type={verContrasena ? "text" : "password"}
+                placeholder="Tu contraseña"
+                autoComplete="current-password"
+                value={contrasena}
+                onChange={(ev) => setContrasena(ev.target.value)}
+              />
+              <button
+                type="button"
+                className="login-ojo"
+                onClick={() => setVerContrasena((ver) => !ver)}
+                aria-label={verContrasena ? "Ocultar contraseña" : "Mostrar contraseña"}
+              >
+                <i
+                  className={`bi ${verContrasena ? "bi-eye-slash" : "bi-eye"}`}
+                  aria-hidden="true"
+                />
+              </button>
+            </div>
+
+            <button type="submit" className="login-boton" disabled={enviando}>
+              {enviando ? "Ingresando…" : "Iniciar sesión"}
+            </button>
+          </form>
+        </section>
+      </main>
+    </div>
   );
 }
