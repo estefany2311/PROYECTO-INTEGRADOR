@@ -7,11 +7,8 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.Button
-import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -35,6 +32,10 @@ import com.proyecto.movil.ui.theme.AppMovilTheme
 import com.proyecto.movil.ui.theme.ColoresAventura
 import com.proyecto.movil.viewmodel.DetalleNivelUiState
 import com.proyecto.movil.viewmodel.DetalleNivelViewModel
+import com.proyecto.movil.model.TipoReto
+import com.proyecto.movil.view.componentes.BotonAventura
+import com.proyecto.movil.view.componentes.EstiloBoton
+import com.proyecto.movil.view.componentes.Koala
 import com.proyecto.movil.view.componentes.estiloDe
 
 @Composable
@@ -67,7 +68,7 @@ fun ContenidoDetalleNivel(
     Column(
         Modifier
             .fillMaxSize()
-            .background(ColoresAventura.pasto)
+            .background(ColoresAventura.Cielo)
             .verticalScroll(rememberScrollState())
             .padding(24.dp),
         horizontalAlignment = Alignment.CenterHorizontally
@@ -76,121 +77,147 @@ fun ContenidoDetalleNivel(
             onClick = onVolver,
             modifier = Modifier.align(Alignment.Start).testTag("boton_volver_mapa")
         ) {
-            Text("←  Volver al mapa", fontSize = 20.sp, color = ColoresAventura.TextoOscuro)
+            Text("←  Volver al mapa", fontSize = 18.sp, fontWeight = FontWeight.ExtraBold, color = ColoresAventura.TextoSuave)
         }
         Spacer(Modifier.height(16.dp))
 
         when (estado) {
             is DetalleNivelUiState.Cargando ->
-                CircularProgressIndicator(Modifier.padding(48.dp).size(64.dp).testTag("cargando_nivel"))
+                CircularProgressIndicator(
+                    color = ColoresAventura.Turquesa, trackColor = ColoresAventura.Linea, strokeWidth = 7.dp,
+                    modifier = Modifier.padding(48.dp).size(64.dp).testTag("cargando_nivel")
+                )
             is DetalleNivelUiState.Exito -> TarjetaDetalle(estado.detalle) { onComenzar(estado.detalle) }
             is DetalleNivelUiState.Bloqueado -> MensajeNivel(estado.mensaje, "mensaje_nivel_bloqueado") {
-                OutlinedButton(onClick = onVolver, modifier = Modifier.height(56.dp)) {
-                    Text("Volver al mapa", fontSize = 20.sp, color = ColoresAventura.TextoOscuro)
-                }
+                BotonAventura("Volver al mapa", onVolver, Modifier.widthIn(min = 240.dp), estilo = EstiloBoton.Secundario)
             }
             is DetalleNivelUiState.Error -> MensajeNivel(estado.mensaje, "error_nivel") {
-                Button(
-                    onClick = onReintentar,
-                    colors = ButtonDefaults.buttonColors(containerColor = ColoresAventura.Naranja),
-                    modifier = Modifier.height(56.dp).testTag("boton_reintentar_nivel")
-                ) {
-                    Text("Intentar de nuevo", fontSize = 20.sp, color = Color.White)
-                }
+                BotonAventura(
+                    "Intentar de nuevo", onReintentar,
+                    Modifier.widthIn(min = 240.dp).testTag("boton_reintentar_nivel"), estilo = EstiloBoton.Alterno
+                )
             }
         }
     }
 }
 
+// Tarjeta blanca con relieve del color del reto: ícono, nombre, consigna y "Comenzar"
 @Composable
 private fun TarjetaDetalle(detalle: NivelDetalle, onComenzar: () -> Unit) {
-    Column(
+    val estilo = estiloDe(detalle.reto)
+    val borde = bordeDe(detalle.reto)
+    Box(
         Modifier
             .widthIn(max = 560.dp)
             .fillMaxWidth()
             .clip(RoundedCornerShape(28.dp))
-            .background(Color.White)
-            .padding(28.dp)
-            .testTag("detalle_nivel"),
-        horizontalAlignment = Alignment.CenterHorizontally
+            .background(estilo.color)
+            .padding(start = 3.dp, end = 3.dp, top = 3.dp, bottom = 8.dp)
+            .testTag("detalle_nivel")
     ) {
-        val estilo = estiloDe(detalle.reto)
-        // T-242: el mismo ícono y color que el nivel tiene en el mapa
-        Box(
+        Column(
             Modifier
-                .size(120.dp)
-                .clip(CircleShape)
-                .background(estilo.color)
-                .border(6.dp, Color.White, CircleShape)
-                .testTag("icono_reto"),
-            contentAlignment = Alignment.Center
+                .fillMaxWidth()
+                .clip(RoundedCornerShape(25.dp))
+                .background(ColoresAventura.Tarjeta)
+                .padding(24.dp),
+            horizontalAlignment = Alignment.CenterHorizontally
         ) {
-            estilo.icono?.let {
-                Icon(
-                    painterResource(it),
-                    contentDescription = null,
-                    tint = Color.White,
-                    modifier = Modifier.size(56.dp)
+            // T-242: el mismo ícono y color que el nivel tiene en el mapa, con relieve
+            Box(
+                Modifier
+                    .size(112.dp, 110.dp)
+                    .clip(RoundedCornerShape(50))
+                    .background(borde)
+                    .testTag("icono_reto"),
+                contentAlignment = Alignment.TopCenter
+            ) {
+                Box(
+                    Modifier.size(112.dp, 102.dp).clip(RoundedCornerShape(50)).background(estilo.color),
+                    contentAlignment = Alignment.Center
+                ) {
+                    estilo.icono?.let {
+                        Icon(painterResource(it), contentDescription = null, tint = Color.White, modifier = Modifier.size(52.dp))
+                    }
+                }
+            }
+            Spacer(Modifier.height(14.dp))
+            Text(
+                "NIVEL ${detalle.orden}",
+                fontSize = 14.sp, fontWeight = FontWeight.Black, letterSpacing = 0.8.sp, color = ColoresAventura.TextoSuave
+            )
+            Text(
+                detalle.nombre,
+                fontSize = 30.sp,
+                fontWeight = FontWeight.Black,
+                textAlign = TextAlign.Center,
+                color = ColoresAventura.TextoOscuro
+            )
+            Spacer(Modifier.height(10.dp))
+            // T-242: etiqueta del tipo de reto con su color
+            Text(
+                "Reto de ${estilo.nombre}",
+                fontSize = 18.sp,
+                fontWeight = FontWeight.Black,
+                color = Color.White,
+                modifier = Modifier
+                    .clip(RoundedCornerShape(14.dp))
+                    .background(estilo.color)
+                    .padding(horizontal = 16.dp, vertical = 6.dp)
+                    .testTag("tipo_reto")
+            )
+            detalle.descripcion?.let {
+                Spacer(Modifier.height(16.dp))
+                // La consigna con el koala al lado, como si él la contara
+                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                    Koala(tamano = 56.dp, saludando = false, soloCara = true)
+                    Text(
+                        it,
+                        fontSize = 19.sp,
+                        fontWeight = FontWeight.Bold,
+                        color = ColoresAventura.TextoOscuro,
+                        modifier = Modifier
+                            .weight(1f)
+                            .clip(RoundedCornerShape(16.dp))
+                            .background(ColoresAventura.AmarilloSuave)
+                            .padding(horizontal = 14.dp, vertical = 10.dp)
+                    )
+                }
+            }
+            if (detalle.completado) {
+                Spacer(Modifier.height(12.dp))
+                Text(
+                    "¡Ya lo completaste! Puedes jugarlo otra vez.",
+                    fontSize = 17.sp,
+                    textAlign = TextAlign.Center,
+                    color = ColoresAventura.TurquesaTexto,
+                    fontWeight = FontWeight.ExtraBold
                 )
             }
-        }
-        Spacer(Modifier.height(16.dp))
-        Text("Nivel ${detalle.orden}", fontSize = 22.sp, color = ColoresAventura.TextoOscuro)
-        Spacer(Modifier.height(4.dp))
-        Text(
-            detalle.nombre,
-            fontSize = 32.sp,
-            fontWeight = FontWeight.Bold,
-            textAlign = TextAlign.Center,
-            color = ColoresAventura.TextoOscuro
-        )
-        Spacer(Modifier.height(12.dp))
-        // T-242: etiqueta del tipo de reto con su color
-        Text(
-            "Reto de ${estilo.nombre}",
-            fontSize = 24.sp,
-            fontWeight = FontWeight.Bold,
-            color = Color.White,
-            modifier = Modifier
-                .clip(RoundedCornerShape(20.dp))
-                .background(estilo.color)
-                .padding(horizontal = 20.dp, vertical = 8.dp)
-                .testTag("tipo_reto")
-        )
-        detalle.descripcion?.let {
-            Spacer(Modifier.height(12.dp))
-            Text(it, fontSize = 20.sp, textAlign = TextAlign.Center, color = ColoresAventura.TextoOscuro)
-        }
-        if (detalle.completado) {
-            Spacer(Modifier.height(12.dp))
-            Text(
-                "¡Ya lo completaste! Puedes jugarlo otra vez.",
-                fontSize = 18.sp,
-                textAlign = TextAlign.Center,
-                color = ColoresAventura.Turquesa,
-                fontWeight = FontWeight.SemiBold
-            )
-        }
-        Spacer(Modifier.height(28.dp))
-        // Botón grande: lo más importante de la pantalla
-        Button(
-            onClick = onComenzar,
-            colors = ButtonDefaults.buttonColors(containerColor = ColoresAventura.Naranja),
-            shape = RoundedCornerShape(36.dp),
-            modifier = Modifier.fillMaxWidth().height(72.dp).testTag("boton_comenzar")
-        ) {
-            Text("Comenzar", fontSize = 28.sp, fontWeight = FontWeight.Bold, color = Color.White)
+            Spacer(Modifier.height(24.dp))
+            // Botón grande: lo más importante de la pantalla
+            BotonAventura("Comenzar", onComenzar, Modifier.fillMaxWidth().testTag("boton_comenzar"), estilo = EstiloBoton.Principal)
         }
     }
+}
+
+// Franja de relieve de la tarjeta e ícono según el reto
+private fun bordeDe(reto: TipoReto): Color = when (reto) {
+    TipoReto.LECTURA -> ColoresAventura.TurquesaBorde
+    TipoReto.ESCRITURA -> ColoresAventura.NaranjaBorde
+    TipoReto.ORALIDAD -> ColoresAventura.AzulBorde
+    TipoReto.DESCONOCIDO -> ColoresAventura.BloqueadoIcono
 }
 
 @Composable
 private fun MensajeNivel(mensaje: String, tag: String, boton: @Composable () -> Unit) {
     Column(horizontalAlignment = Alignment.CenterHorizontally, modifier = Modifier.padding(top = 32.dp)) {
+        Koala(tamano = 120.dp, saludando = false, soloCara = true)
+        Spacer(Modifier.height(12.dp))
         Text(
             mensaje,
-            fontSize = 24.sp,
-            fontWeight = FontWeight.Bold,
+            fontSize = 22.sp,
+            fontWeight = FontWeight.Black,
             textAlign = TextAlign.Center,
             color = ColoresAventura.TextoOscuro,
             modifier = Modifier.testTag(tag)
