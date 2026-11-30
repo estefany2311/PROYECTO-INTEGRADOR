@@ -9,6 +9,7 @@ import org.springframework.jdbc.core.RowMapper;
 import org.springframework.stereotype.Repository;
 
 import java.util.List;
+import java.util.Optional;
 
 /**
  * Biblioteca: lee los libros oficiales que sincroniza el módulo Admin (Daniela).
@@ -52,5 +53,14 @@ public class LibroRepository {
             log.warn("No se pudo leer la tabla de libros oficiales; la biblioteca sale vacía", e);
             return List.of();
         }
+    }
+
+    /** Enlace al PDF de un libro; vacío si el libro no existe o no tiene PDF. */
+    public Optional<String> urlPdf(Long libroId) {
+        return jdbc.queryForList(
+                        "SELECT url_pdf FROM recursos_oficiales WHERE id = ?", String.class, libroId)
+                .stream()
+                .filter(url -> url != null && !url.isBlank())
+                .findFirst();
     }
 }

@@ -23,8 +23,13 @@ public class Asignacion {
     @GeneratedValue(strategy = GenerationType.IDENTITY)
     private Long id;
 
-    @Column(name = "lectura_id", nullable = false)
+    // nulo cuando la tarea es un fragmento
+    @Column(name = "lectura_id")
     private Long lecturaId;
+
+    // Biblioteca (V24): una tarea es de una lectura o de un fragmento
+    @Column(name = "fragmento_id")
+    private Long fragmentoId;
 
     @ManyToOne(fetch = FetchType.LAZY, optional = false)
     @JoinColumn(name = "estudiante_id")
@@ -58,6 +63,14 @@ public class Asignacion {
         this.fechaLimite = fechaLimite;
     }
 
+    // Biblioteca: tarea sobre un fragmento de un libro
+    public static Asignacion deFragmento(Long fragmentoId, Estudiante estudiante,
+                                         LocalDate fechaLimite) {
+        Asignacion asignacion = new Asignacion(null, estudiante, fechaLimite);
+        asignacion.fragmentoId = fragmentoId;
+        return asignacion;
+    }
+
     // T-388: el alumno entregó la tarea; queda registrado el momento
     public void marcarEntregada(LocalDateTime momento) {
         this.estado = ENTREGADA;
@@ -66,6 +79,7 @@ public class Asignacion {
 
     public Long getId() { return id; }
     public Long getLecturaId() { return lecturaId; }
+    public Long getFragmentoId() { return fragmentoId; }
     public void setLecturaId(Long lecturaId) { this.lecturaId = lecturaId; }
     public Estudiante getEstudiante() { return estudiante; }
     public void setEstudiante(Estudiante estudiante) { this.estudiante = estudiante; }

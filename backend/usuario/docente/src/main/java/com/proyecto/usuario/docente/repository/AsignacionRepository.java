@@ -24,4 +24,9 @@ public interface AsignacionRepository extends JpaRepository<Asignacion, Long> {
 
     // T-389 (US-38): el alumno solo entrega sus propias tareas
     Optional<Asignacion> findByIdAndEstudianteId(Long id, Long estudianteId);
+
+    // Biblioteca: evita asignar dos veces el mismo fragmento, y saber si ya se usó
+    boolean existsByEstudianteIdAndFragmentoId(Long estudianteId, Long fragmentoId);
+
+    boolean existsByFragmentoId(Long fragmentoId);
 }

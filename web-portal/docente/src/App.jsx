@@ -3,6 +3,7 @@ import { Navigate, Route, Routes } from "react-router-dom";
 import Layout from "./components/Layout";
 import Alumnos from "./pages/Alumnos";
 import Biblioteca from "./pages/Biblioteca";
+import LectorLibro from "./pages/LectorLibro";
 import Catalogo from "./pages/Catalogo";
 import Dashboard from "./pages/Dashboard";
 import DetalleEstudiante from "./pages/DetalleEstudiante";
@@ -39,6 +40,7 @@ export default function App() {
         <Route path="/grupos" element={<Grupos />} />
         <Route path="/tareas" element={<Tareas />} />
         <Route path="/biblioteca" element={<Biblioteca />} />
+        <Route path="/biblioteca/:libroId" element={<LectorLibro />} />
         <Route path="/catalogo" element={<Catalogo />} />
         <Route path="/dashboard" element={<Dashboard />} />
         <Route path="/evidencias" element={<Evidencias />} />

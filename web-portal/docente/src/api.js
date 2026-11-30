@@ -142,6 +142,35 @@ export const generarPin = (aulaId, id) =>
 export const listarLibros = ({ grado } = {}) =>
   pedir(`/api/docente/libros${grado ? `?grado=${encodeURIComponent(grado)}` : ""}`);
 
+// Biblioteca: PDF de un libro. El endpoint exige el token, que un <iframe src>
+// no puede enviar, así que se descarga con fetch y se muestra desde un blob.
+export const obtenerPdfLibro = async (libroId) => {
+  const res = await llamar(`/api/docente/libros/${libroId}/pdf`);
+  if (!res.ok) {
+    const datos = await res.json().catch(() => null);
+    throw new Error(datos?.mensaje || "No se pudo abrir el libro");
+  }
+  return res.blob();
+};
+
+// Biblioteca: borrador del texto de unas páginas (máximo 10).
+export const obtenerTextoLibro = (libroId, desde, hasta) =>
+  pedir(`/api/docente/libros/${libroId}/texto?desde=${desde}&hasta=${hasta}`);
+
+// Mis fragmentos: el catálogo propio del docente.
+export const listarFragmentos = () => pedir("/api/docente/fragmentos");
+export const guardarFragmento = (datos) =>
+  pedir("/api/docente/fragmentos", { method: "POST", body: JSON.stringify(datos) });
+export const eliminarFragmento = (fragmentoId) =>
+  pedir(`/api/docente/fragmentos/${fragmentoId}`, { method: "DELETE" });
+
+// Biblioteca: asigna un fragmento a un alumno, un grupo o un grado.
+export const asignarFragmento = (aulaId, fragmentoId, datos) =>
+  pedir(`/api/docente/aulas/${aulaId}/fragmentos/${fragmentoId}/asignaciones`, {
+    method: "POST",
+    body: JSON.stringify(datos),
+  });
+
 // T-190: catálogo de lecturas del aula. Los filtros son opcionales y los aplica el backend (T-189)
 export const listarLecturas = (aulaId, filtros = {}) => {
   const params = new URLSearchParams();

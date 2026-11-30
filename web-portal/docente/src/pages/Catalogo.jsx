@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import { listarAulas, listarLecturas } from "../api";
+import MisFragmentos from "../components/MisFragmentos";
 
 // T-190 (US-35): catálogo de lecturas del aula con filtros.
 // El grado y la dificultad los filtra el backend (T-189); la búsqueda por título se hace aquí.
@@ -156,6 +157,8 @@ export default function Catalogo() {
         )}
       </div>
 
+      <MisFragmentos />
+
       {error && <div className="alert alert-danger">{error}</div>}
 
       {aulas.length === 0 && !error ? (
@@ -225,7 +228,7 @@ export default function Catalogo() {
             <div className="panel text-center py-5">
               <p className="mb-1 fw-semibold">No hay lecturas con estos filtros.</p>
               <p className="text-secondary mb-0">
-                Prueba con otro grado o dificultad. El catálogo lo carga el equipo de Admin.
+                Prueba con otro grado o dificultad. El equipo de Admin carga estas lecturas.
               </p>
             </div>
           ) : (

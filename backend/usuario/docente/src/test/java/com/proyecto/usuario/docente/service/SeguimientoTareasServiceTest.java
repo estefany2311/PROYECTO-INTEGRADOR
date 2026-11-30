@@ -42,6 +42,7 @@ class SeguimientoTareasServiceTest {
     @Mock AsignacionRepository asignacionRepository;
     @Mock AulaRepository aulaRepository;
     @Mock LecturaRepository lecturaRepository;
+    @Mock com.proyecto.usuario.docente.repository.FragmentoDocenteRepository fragmentoRepository;
 
     private SeguimientoTareasService service;
     private Aula aula;
@@ -50,7 +51,8 @@ class SeguimientoTareasServiceTest {
 
     @BeforeEach
     void preparar() {
-        service = new SeguimientoTareasService(asignacionRepository, aulaRepository, lecturaRepository);
+        service = new SeguimientoTareasService(asignacionRepository, aulaRepository, lecturaRepository,
+                fragmentoRepository);
 
         aula = new Aula();
         aula.setDocenteId(1L);
@@ -225,5 +227,22 @@ class SeguimientoTareasServiceTest {
                 () -> service.seguimiento(1L, 99L, null, HOY));
 
         assertEquals(HttpStatus.NOT_FOUND, error.getEstado());
+    }
+
+    @Test
+    void unaTareaDeFragmentoMuestraSuTitulo() {
+        Asignacion tarea = Asignacion.deFragmento(30L, ana, HOY.plusDays(1));
+        ReflectionTestUtils.setField(tarea, "id", 9L);
+        var fragmento = new com.proyecto.usuario.docente.model.FragmentoDocente(
+                1L, 1L, "Comunicación 1", 18, 18, "Tarjetas", "El sol.", "lectura", (short) 1);
+        ReflectionTestUtils.setField(fragmento, "id", 30L);
+        dado(List.of(tarea));
+        when(fragmentoRepository.findAllById(List.of(30L))).thenReturn(List.of(fragmento));
+
+        TareaSeguimientoResponse t = service.seguimiento(1L, 10L, null, HOY).tareas().get(0);
+
+        assertEquals("Tarjetas", t.lecturaTitulo());
+        assertNull(t.lecturaId());
+        assertEquals("pendiente", t.estado());
     }
 }

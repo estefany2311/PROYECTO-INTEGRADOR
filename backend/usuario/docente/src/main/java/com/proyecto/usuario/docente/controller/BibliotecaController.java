@@ -1,16 +1,25 @@
 package com.proyecto.usuario.docente.controller;
 
 import com.proyecto.usuario.docente.dto.LibroResponse;
+import com.proyecto.usuario.docente.dto.TextoLibroResponse;
 import com.proyecto.usuario.docente.service.BibliotecaService;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.security.SecurityRequirement;
 import io.swagger.v3.oas.annotations.tags.Tag;
+import org.springframework.core.io.FileSystemResource;
+import org.springframework.core.io.Resource;
+import org.springframework.http.CacheControl;
+import org.springframework.http.HttpHeaders;
+import org.springframework.http.MediaType;
+import org.springframework.http.ResponseEntity;
+import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.RequestHeader;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
+import java.time.Duration;
 import java.util.List;
 
 /** Biblioteca: GET /api/docente/libros?grado=3 (el grado es opcional). */
@@ -31,5 +40,26 @@ public class BibliotecaController {
     public List<LibroResponse> listar(@RequestHeader("X-Docente-Id") Long docenteId,
                                       @RequestParam(required = false) Integer grado) {
         return service.libros(grado);
+    }
+
+    @GetMapping("/{libroId}/texto")
+    @Operation(summary = "Texto de unas páginas (máximo 10), para revisarlo antes de guardar")
+    public TextoLibroResponse texto(@RequestHeader("X-Docente-Id") Long docenteId,
+                                    @PathVariable Long libroId,
+                                    @RequestParam int desde,
+                                    @RequestParam int hasta) {
+        return service.texto(libroId, desde, hasta);
+    }
+
+    // el PDF se entrega "inline": se lee en el portal en lugar de descargarse
+    @GetMapping("/{libroId}/pdf")
+    @Operation(summary = "PDF de un libro, para leerlo dentro del portal")
+    public ResponseEntity<Resource> pdf(@RequestHeader("X-Docente-Id") Long docenteId,
+                                        @PathVariable Long libroId) {
+        return ResponseEntity.ok()
+                .contentType(MediaType.APPLICATION_PDF)
+                .header(HttpHeaders.CONTENT_DISPOSITION, "inline")
+                .cacheControl(CacheControl.maxAge(Duration.ofHours(1)).cachePrivate())
+                .body(new FileSystemResource(service.pdf(libroId)));
     }
 }

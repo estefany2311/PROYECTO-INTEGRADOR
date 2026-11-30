@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import { Link } from "react-router-dom";
 import { listarLibros } from "../api";
 
 // Biblioteca: los libros oficiales del Minedu que carga el administrador.
@@ -140,6 +141,16 @@ function TarjetaLibro({ libro }) {
         </div>
         {libro.descripcion && (
           <p className="libro-descripcion">{libro.descripcion}</p>
+        )}
+        {libro.tienePdf && (
+          <Link
+            to={`/biblioteca/${libro.id}`}
+            className="btn btn-sm btn-outline-primary rounded-pill mt-auto"
+            aria-label={`Leer ${libro.titulo}`}
+          >
+            <i className="bi bi-eye me-1" aria-hidden="true" />
+            Leer libro
+          </Link>
         )}
       </article>
     </li>
