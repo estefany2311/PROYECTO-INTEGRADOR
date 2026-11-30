@@ -9,14 +9,19 @@ import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.interaction.collectIsPressedAsState
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.unit.Dp
+import com.proyecto.movil.view.componentes.BotonAventura
+import com.proyecto.movil.view.componentes.EstiloBoton
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.Button
-import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.LinearProgressIndicator
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -25,6 +30,7 @@ import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LifecycleEventEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -114,7 +120,7 @@ fun ContenidoGrabacion(
             onClick = onVolver,
             enabled = estado !is GrabacionUiState.Grabando && estado !is GrabacionUiState.Enviando,
             modifier = Modifier.align(Alignment.Start).testTag("boton_volver_grabacion")
-        ) { Text("←  Volver", fontSize = 20.sp, color = ColoresAventura.TextoOscuro) }
+        ) { Text("←  Volver", fontSize = 18.sp, fontWeight = FontWeight.ExtraBold, color = ColoresAventura.TextoSuave) }
 
         // El texto queda a la vista para que lo lea mientras graba
         Column(
@@ -122,15 +128,16 @@ fun ContenidoGrabacion(
                 .widthIn(max = 720.dp)
                 .fillMaxWidth()
                 .weight(1f)
-                .clip(RoundedCornerShape(28.dp))
-                .background(Color.White)
+                .clip(RoundedCornerShape(24.dp))
+                .background(ColoresAventura.Tarjeta)
+                .border(2.dp, ColoresAventura.Linea, RoundedCornerShape(24.dp))
                 .verticalScroll(rememberScrollState())
                 .padding(horizontal = 28.dp, vertical = 24.dp)
         ) {
             if (lectura != null) {
-                Text(lectura.titulo, fontSize = 30.sp, lineHeight = 39.sp, fontWeight = FontWeight.Bold, color = ColoresAventura.Turquesa)
+                Text(lectura.titulo, fontSize = 30.sp, lineHeight = 39.sp, fontWeight = FontWeight.Black, color = ColoresAventura.TurquesaTexto)
                 Spacer(Modifier.height(12.dp))
-                Text(lectura.texto, fontSize = 30.sp, lineHeight = 45.sp, color = ColoresAventura.TextoOscuro)
+                Text(lectura.texto, fontSize = 30.sp, lineHeight = 45.sp, fontWeight = FontWeight.SemiBold, color = ColoresAventura.TextoOscuro)
             }
         }
         Spacer(Modifier.height(20.dp))
@@ -173,12 +180,7 @@ private fun ControlesGrabacion(
                 Spacer(Modifier.height(8.dp))
                 BarraTiempo(estado.duracionMs)
                 Spacer(Modifier.height(12.dp))
-                Button(
-                    onClick = onTerminar,
-                    colors = ButtonDefaults.buttonColors(containerColor = ColoresAventura.TextoOscuro),
-                    shape = RoundedCornerShape(36.dp),
-                    modifier = Modifier.fillMaxWidth().height(72.dp).testTag("boton_terminar_grabar")
-                ) { Text("Terminar", fontSize = 26.sp, fontWeight = FontWeight.Bold, color = Color.White) }
+                BotonAventura("Terminar", onTerminar, Modifier.fillMaxWidth().testTag("boton_terminar_grabar"), estilo = EstiloBoton.Principal)
             }
             is GrabacionUiState.Grabada -> {
                 // T-316: si se detuvo sola, se le explica por qué
@@ -211,11 +213,7 @@ private fun ControlesGrabacion(
                 ReproductorGrabacion(reproduccion, estado.grabacion.duracionMs, onEscuchar)
                 Spacer(Modifier.height(12.dp))
                 // T-408
-                OutlinedButton(
-                    onClick = onGrabarOtraVez,
-                    shape = RoundedCornerShape(32.dp),
-                    modifier = Modifier.fillMaxWidth().height(64.dp).testTag("boton_grabar_otra_vez")
-                ) { Text("Volver a grabar", fontSize = 22.sp, color = ColoresAventura.TextoOscuro) }
+                BotonAventura("Volver a grabar", onGrabarOtraVez, Modifier.fillMaxWidth().testTag("boton_grabar_otra_vez"), estilo = EstiloBoton.Secundario)
             }
             is GrabacionUiState.Enviando -> EnviandoAudio(estado.progreso)
             is GrabacionUiState.Enviada -> {
@@ -227,12 +225,7 @@ private fun ControlesGrabacion(
                     modifier = Modifier.testTag("lectura_enviada")
                 )
                 Spacer(Modifier.height(12.dp))
-                Button(
-                    onClick = onVolver,
-                    colors = ButtonDefaults.buttonColors(containerColor = ColoresAventura.Turquesa),
-                    shape = RoundedCornerShape(36.dp),
-                    modifier = Modifier.fillMaxWidth().height(72.dp).testTag("boton_volver_mapa")
-                ) { Text("Volver al mapa", fontSize = 26.sp, fontWeight = FontWeight.Bold, color = Color.White) }
+                BotonAventura("Volver al mapa", onVolver, Modifier.fillMaxWidth().testTag("boton_volver_mapa"), estilo = EstiloBoton.Exito)
             }
             // T-419: sin internet la grabación no se pierde; se envía sola después
             is GrabacionUiState.EnCola -> {
@@ -252,18 +245,9 @@ private fun ControlesGrabacion(
                     modifier = Modifier.testTag("aviso_en_cola")
                 )
                 Spacer(Modifier.height(16.dp))
-                Button(
-                    onClick = onVolver,
-                    colors = ButtonDefaults.buttonColors(containerColor = ColoresAventura.Turquesa),
-                    shape = RoundedCornerShape(36.dp),
-                    modifier = Modifier.fillMaxWidth().height(72.dp).testTag("boton_volver_en_cola")
-                ) { Text("Volver", fontSize = 26.sp, fontWeight = FontWeight.Bold, color = Color.White) }
+                BotonAventura("Volver", onVolver, Modifier.fillMaxWidth().testTag("boton_volver_en_cola"), estilo = EstiloBoton.Exito)
                 Spacer(Modifier.height(12.dp))
-                OutlinedButton(
-                    onClick = onEnviar,
-                    shape = RoundedCornerShape(32.dp),
-                    modifier = Modifier.fillMaxWidth().height(64.dp).testTag("boton_enviar_ahora")
-                ) { Text("Intentar ahora", fontSize = 22.sp, color = ColoresAventura.TextoOscuro) }
+                BotonAventura("Intentar ahora", onEnviar, Modifier.fillMaxWidth().testTag("boton_enviar_ahora"), estilo = EstiloBoton.Secundario)
             }
             is GrabacionUiState.ErrorEnvio -> {
                 Text(
@@ -277,19 +261,10 @@ private fun ControlesGrabacion(
                 Spacer(Modifier.height(12.dp))
                 // Sin internet: se reintenta con la misma grabación, que sigue guardada en la tablet
                 if (estado.puedeReintentar) {
-                    Button(
-                        onClick = onEnviar,
-                        colors = ButtonDefaults.buttonColors(containerColor = ColoresAventura.Turquesa),
-                        shape = RoundedCornerShape(36.dp),
-                        modifier = Modifier.fillMaxWidth().height(72.dp).testTag("boton_reintentar_envio")
-                    ) { Text("Intentar otra vez", fontSize = 26.sp, fontWeight = FontWeight.Bold, color = Color.White) }
+                    BotonAventura("Intentar otra vez", onEnviar, Modifier.fillMaxWidth().testTag("boton_reintentar_envio"), estilo = EstiloBoton.Exito)
                     Spacer(Modifier.height(12.dp))
                 }
-                OutlinedButton(
-                    onClick = onGrabarOtraVez,
-                    shape = RoundedCornerShape(32.dp),
-                    modifier = Modifier.fillMaxWidth().height(64.dp).testTag("boton_grabar_otra_vez")
-                ) { Text("Volver a grabar", fontSize = 22.sp, color = ColoresAventura.TextoOscuro) }
+                BotonAventura("Volver a grabar", onGrabarOtraVez, Modifier.fillMaxWidth().testTag("boton_grabar_otra_vez"), estilo = EstiloBoton.Secundario)
             }
             is GrabacionUiState.Error -> {
                 Text(
@@ -301,21 +276,13 @@ private fun ControlesGrabacion(
                     modifier = Modifier.testTag("error_grabacion")
                 )
                 Spacer(Modifier.height(12.dp))
-                OutlinedButton(onClick = onGrabarOtraVez, modifier = Modifier.height(56.dp)) {
-                    Text("Intentar otra vez", fontSize = 20.sp, color = ColoresAventura.TextoOscuro)
-                }
+                BotonAventura("Intentar otra vez", onGrabarOtraVez, Modifier.widthIn(min = 240.dp), estilo = EstiloBoton.Secundario)
             }
         }
         // T-409: se ve antes de grabar y con la grabación lista; solo se activa cuando hay grabación
         if (estado is GrabacionUiState.Lista || estado is GrabacionUiState.Grabada || estado is GrabacionUiState.Error) {
             Spacer(Modifier.height(12.dp))
-            Button(
-                onClick = onEnviar,
-                enabled = estado is GrabacionUiState.Grabada,
-                colors = ButtonDefaults.buttonColors(containerColor = ColoresAventura.Turquesa),
-                shape = RoundedCornerShape(36.dp),
-                modifier = Modifier.fillMaxWidth().height(72.dp).testTag("boton_enviar_grabacion")
-            ) { Text("Enviar", fontSize = 26.sp, fontWeight = FontWeight.Bold, color = Color.White) }
+            BotonAventura("Enviar", onEnviar, Modifier.fillMaxWidth().testTag("boton_enviar_grabacion"), estilo = EstiloBoton.Exito, enabled = estado is GrabacionUiState.Grabada)
         }
     }
 }
@@ -335,7 +302,7 @@ private fun EnviandoAudio(progreso: Float) {
     LinearProgressIndicator(
         progress = { progreso.coerceIn(0f, 1f) },
         color = ColoresAventura.Turquesa,
-        trackColor = Color.White,
+        trackColor = ColoresAventura.Linea,
         modifier = Modifier.fillMaxWidth().height(16.dp).clip(RoundedCornerShape(8.dp)).testTag("barra_envio")
     )
     Spacer(Modifier.height(8.dp))
@@ -349,22 +316,20 @@ private fun ReproductorGrabacion(reproduccion: Reproduccion, duracionMs: Long, o
         verticalAlignment = Alignment.CenterVertically,
         modifier = Modifier
             .fillMaxWidth()
-            .clip(RoundedCornerShape(24.dp))
-            .background(Color.White)
+            .clip(RoundedCornerShape(20.dp))
+            .background(ColoresAventura.Tarjeta)
+            .border(2.dp, ColoresAventura.Linea, RoundedCornerShape(20.dp))
             .padding(horizontal = 16.dp, vertical = 12.dp)
             .testTag("reproductor_grabacion")
     ) {
         val descripcion = if (reproduccion.reproduciendo) "Pausar mi grabación" else "Escuchar mi grabación"
-        Button(
-            onClick = onEscuchar,
-            shape = CircleShape,
-            colors = ButtonDefaults.buttonColors(containerColor = ColoresAventura.Turquesa),
-            contentPadding = PaddingValues(0.dp),
-            modifier = Modifier.size(64.dp).semantics { contentDescription = descripcion }.testTag("boton_escuchar")
+        BotonRedondo(
+            color = ColoresAventura.Turquesa, borde = ColoresAventura.TurquesaBorde, tamano = 64.dp,
+            descripcion = descripcion, tag = "boton_escuchar", onClick = onEscuchar
         ) {
             Icon(
                 painterResource(if (reproduccion.reproduciendo) R.drawable.ic_pausa else R.drawable.ic_play),
-                contentDescription = null, tint = Color.White, modifier = Modifier.size(36.dp)
+                contentDescription = null, tint = Color.White, modifier = Modifier.size(34.dp)
             )
         }
         Spacer(Modifier.width(16.dp))
@@ -430,7 +395,7 @@ private fun BarraTiempo(duracionMs: Long) {
         LinearProgressIndicator(
             progress = { (duracionMs.toFloat() / maximo).coerceIn(0f, 1f) },
             color = ColoresAventura.Rojo,
-            trackColor = Color.White,
+            trackColor = ColoresAventura.Linea,
             modifier = Modifier.fillMaxWidth().height(12.dp).clip(RoundedCornerShape(6.dp)).testTag("barra_tiempo")
         )
         Spacer(Modifier.height(4.dp))
@@ -453,14 +418,41 @@ private fun BarraTiempo(duracionMs: Long) {
 // Botón redondo grande con el micrófono
 @Composable
 private fun BotonMicrofono(color: Color, descripcion: String, tag: String, onClick: () -> Unit) {
-    Button(
-        onClick = onClick,
-        shape = CircleShape,
-        colors = ButtonDefaults.buttonColors(containerColor = color),
-        contentPadding = PaddingValues(0.dp),
-        modifier = Modifier.size(112.dp).semantics { contentDescription = descripcion }.testTag(tag)
+    BotonRedondo(color = color, borde = ROJO_BORDE, tamano = 112.dp, descripcion = descripcion, tag = tag, onClick = onClick) {
+        Icon(painterResource(R.drawable.ic_microfono), contentDescription = null, tint = Color.White, modifier = Modifier.size(54.dp))
+    }
+}
+
+private val ROJO_BORDE = Color(0xFFB52A36)
+
+// Botón redondo con relieve (micrófono, escuchar): se hunde al tocarlo
+@Composable
+private fun BotonRedondo(
+    color: Color,
+    borde: Color,
+    tamano: Dp,
+    descripcion: String,
+    tag: String,
+    onClick: () -> Unit,
+    icono: @Composable () -> Unit
+) {
+    val toques = remember { MutableInteractionSource() }
+    val presionado by toques.collectIsPressedAsState()
+    val relieve = tamano / 16
+    Box(
+        Modifier
+            .size(tamano, tamano + relieve)
+            .clip(CircleShape)
+            .background(borde)
+            .clickable(interactionSource = toques, indication = null, role = Role.Button, onClick = onClick)
+            .semantics { contentDescription = descripcion }
+            .testTag(tag),
+        contentAlignment = Alignment.TopCenter
     ) {
-        Icon(painterResource(R.drawable.ic_microfono), contentDescription = null, tint = Color.White, modifier = Modifier.size(56.dp))
+        Box(
+            Modifier.offset(y = if (presionado) relieve else 0.dp).size(tamano).clip(CircleShape).background(color),
+            contentAlignment = Alignment.Center
+        ) { icono() }
     }
 }
 

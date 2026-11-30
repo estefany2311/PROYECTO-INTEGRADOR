@@ -10,8 +10,8 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.Button
-import androidx.compose.material3.ButtonDefaults
+import com.proyecto.movil.view.componentes.BotonAventura
+import com.proyecto.movil.view.componentes.EstiloBoton
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.LinearProgressIndicator
@@ -140,7 +140,10 @@ fun ContenidoEditor(
 
         when (consigna) {
             is ConsignaUiState.Cargando -> Box(Modifier.fillMaxWidth().padding(48.dp), contentAlignment = Alignment.Center) {
-                CircularProgressIndicator(Modifier.size(64.dp).testTag("cargando_editor"))
+                CircularProgressIndicator(
+                    color = ColoresAventura.Naranja, trackColor = ColoresAventura.Linea, strokeWidth = 7.dp,
+                    modifier = Modifier.size(64.dp).testTag("cargando_editor")
+                )
             }
             // Sin consigna no tiene sentido escribir: se muestra el mismo error que en la pantalla de consigna
             is ConsignaUiState.Error -> Column(Modifier.fillMaxWidth().padding(24.dp), horizontalAlignment = Alignment.CenterHorizontally) {
@@ -233,9 +236,9 @@ private fun ColumnScope.Hoja(
             modifier = Modifier
                 .fillMaxWidth()
                 .then(if (compacto) Modifier.height(ALTO_HOJA_COMPACTA) else Modifier.weight(1f))
-                .clip(RoundedCornerShape(24.dp))
-                .background(Color.White)
-                .border(3.dp, ColoresAventura.Naranja, RoundedCornerShape(24.dp))
+                .clip(RoundedCornerShape(20.dp))
+                .background(ColoresAventura.Tarjeta)
+                .border(2.dp, ColoresAventura.Naranja, RoundedCornerShape(20.dp))
                 .semantics { contentDescription = "Escribe tu texto aquí" }
                 .testTag("campo_texto"),
             decorationBox = { campo ->
@@ -329,32 +332,30 @@ private fun ColumnScope.Hoja(
                     .testTag("aviso_en_cola_texto")
             )
             Spacer(Modifier.height(8.dp))
-            Button(
-                onClick = onReintentarEnvio,
-                colors = ButtonDefaults.buttonColors(containerColor = ColoresAventura.Azul),
-                shape = RoundedCornerShape(36.dp),
-                modifier = Modifier.fillMaxWidth().height(72.dp).testTag("boton_reintentar_texto")
-            ) { Text("Intentar ahora", fontSize = 26.sp, fontWeight = FontWeight.Bold, color = Color.White) }
+            BotonAventura(
+                "Intentar ahora", onReintentarEnvio,
+                Modifier.fillMaxWidth().testTag("boton_reintentar_texto"), estilo = EstiloBoton.Oralidad
+            )
         } else {
         // T-324: se activa recién al llegar al mínimo de palabras de la consigna
-        Button(
+        BotonAventura(
+            texto = "Enviar mi texto",
             onClick = onEnviar,
+            modifier = Modifier.fillMaxWidth().testTag("boton_enviar_texto"),
+            estilo = EstiloBoton.Alterno,
             enabled = llego && !enviando,
-            colors = ButtonDefaults.buttonColors(
-                containerColor = ColoresAventura.Naranja,
-                disabledContainerColor = ColoresAventura.Gris
-            ),
-            shape = RoundedCornerShape(36.dp),
-            modifier = Modifier.fillMaxWidth().height(72.dp).testTag("boton_enviar_texto")
-        ) {
-            if (enviando) {
-                CircularProgressIndicator(color = Color.White, strokeWidth = 4.dp, modifier = Modifier.size(32.dp).testTag("enviando_texto"))
-                Spacer(Modifier.width(12.dp))
-                Text("Enviando…", fontSize = 26.sp, fontWeight = FontWeight.Bold, color = Color.White)
-            } else {
-                Text("Enviar mi texto", fontSize = 26.sp, fontWeight = FontWeight.Bold, color = Color.White, textAlign = TextAlign.Center)
-            }
-        }
+            // Mientras envía: ruedita y "Enviando…" en el botón apagado
+            contenido = if (enviando) {
+                {
+                    CircularProgressIndicator(
+                        color = ColoresAventura.BloqueadoIcono, strokeWidth = 4.dp,
+                        modifier = Modifier.size(28.dp).testTag("enviando_texto")
+                    )
+                    Spacer(Modifier.width(12.dp))
+                    Text("Enviando…", fontSize = 20.sp, fontWeight = FontWeight.Black, color = ColoresAventura.BloqueadoIcono)
+                }
+            } else null
+        )
         }
     }
     }
@@ -406,19 +407,17 @@ private fun ColumnScope.TextoYaEnviado(texto: String, onVolverAlMapa: () -> Unit
             modifier = Modifier
                 .widthIn(max = 720.dp)
                 .fillMaxWidth()
-                .clip(RoundedCornerShape(24.dp))
-                .background(Color.White)
-                .border(3.dp, ColoresAventura.Gris, RoundedCornerShape(24.dp))
+                .clip(RoundedCornerShape(20.dp))
+                .background(ColoresAventura.Tarjeta)
+                .border(2.dp, ColoresAventura.Linea, RoundedCornerShape(20.dp))
                 .padding(24.dp)
                 .testTag("texto_ya_enviado")
         )
         Spacer(Modifier.height(28.dp))
-        Button(
-            onClick = onVolverAlMapa,
-            colors = ButtonDefaults.buttonColors(containerColor = ColoresAventura.Turquesa),
-            shape = RoundedCornerShape(36.dp),
-            modifier = Modifier.widthIn(max = 720.dp).fillMaxWidth().height(72.dp).testTag("boton_volver_mapa_ya_enviado")
-        ) { Text("Volver al mapa", fontSize = 26.sp, fontWeight = FontWeight.Bold, color = Color.White) }
+        BotonAventura(
+            "Volver al mapa", onVolverAlMapa,
+            Modifier.widthIn(max = 720.dp).fillMaxWidth().testTag("boton_volver_mapa_ya_enviado"), estilo = EstiloBoton.Exito
+        )
     }
 }
 
@@ -427,25 +426,26 @@ private fun ColumnScope.TextoYaEnviado(texto: String, onVolverAlMapa: () -> Unit
 private fun DialogoConfirmarEnvio(onConfirmar: () -> Unit, onCancelar: () -> Unit) {
     AlertDialog(
         onDismissRequest = onCancelar,
-        title = { Text("¿Enviar tu texto?", fontSize = 26.sp, fontWeight = FontWeight.Bold, color = ColoresAventura.TextoOscuro) },
+        containerColor = ColoresAventura.Tarjeta,
+        shape = RoundedCornerShape(24.dp),
+        title = { Text("¿Enviar tu texto?", fontSize = 26.sp, fontWeight = FontWeight.Black, color = ColoresAventura.TextoOscuro) },
         text = {
             Text(
                 "Cuando lo envíes ya no podrás cambiarlo. Tu profesor lo va a leer.",
-                fontSize = 20.sp,
+                fontSize = 19.sp,
+                fontWeight = FontWeight.Bold,
                 color = ColoresAventura.TextoOscuro
             )
         },
         confirmButton = {
-            Button(
-                onClick = onConfirmar,
-                colors = ButtonDefaults.buttonColors(containerColor = ColoresAventura.Naranja),
-                shape = RoundedCornerShape(28.dp),
-                modifier = Modifier.height(56.dp).testTag("boton_confirmar_envio")
-            ) { Text("Sí, enviar", fontSize = 20.sp, fontWeight = FontWeight.Bold, color = Color.White) }
+            BotonAventura(
+                "Sí, enviar", onConfirmar,
+                Modifier.width(170.dp).testTag("boton_confirmar_envio"), estilo = EstiloBoton.Alterno
+            )
         },
         dismissButton = {
             TextButton(onClick = onCancelar, modifier = Modifier.height(56.dp).testTag("boton_cancelar_envio")) {
-                Text("Seguir escribiendo", fontSize = 20.sp, color = ColoresAventura.TextoOscuro)
+                Text("Seguir escribiendo", fontSize = 18.sp, fontWeight = FontWeight.ExtraBold, color = ColoresAventura.TextoSuave)
             }
         },
         modifier = Modifier.testTag("dialogo_enviar_texto")
@@ -522,12 +522,10 @@ private fun ColumnScope.TextoEnviado(enviado: EnvioTextoUiState.Enviado, onVolve
             )
         }
         Spacer(Modifier.height(28.dp))
-        Button(
-            onClick = onVolverAlMapa,
-            colors = ButtonDefaults.buttonColors(containerColor = ColoresAventura.Turquesa),
-            shape = RoundedCornerShape(36.dp),
-            modifier = Modifier.widthIn(max = 720.dp).fillMaxWidth().height(72.dp).testTag("boton_volver_mapa_texto")
-        ) { Text("Volver al mapa", fontSize = 26.sp, fontWeight = FontWeight.Bold, color = Color.White) }
+        BotonAventura(
+            "Volver al mapa", onVolverAlMapa,
+            Modifier.widthIn(max = 720.dp).fillMaxWidth().testTag("boton_volver_mapa_texto"), estilo = EstiloBoton.Exito
+        )
     }
 }
 
@@ -563,7 +561,7 @@ private fun ContadorPalabras(palabras: Int, minimo: Int, guardado: EstadoGuardad
         LinearProgressIndicator(
             progress = { (palabras.toFloat() / minimo).coerceIn(0f, 1f) },
             color = if (llego) ColoresAventura.Turquesa else ColoresAventura.Naranja,
-            trackColor = Color.White,
+            trackColor = ColoresAventura.Linea,
             modifier = Modifier.fillMaxWidth().height(12.dp).clip(RoundedCornerShape(6.dp)).testTag("barra_palabras")
         )
         Spacer(Modifier.height(8.dp))
