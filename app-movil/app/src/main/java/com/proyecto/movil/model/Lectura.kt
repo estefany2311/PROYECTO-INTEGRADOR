@@ -6,9 +6,20 @@ data class LecturaNivel(
     val titulo: String,
     val texto: String,
     val grado: Int,
-    val dificultad: String,
-    val asignadaPorDocente: Boolean
-)
+    val dificultad: String?,          // los fragmentos del docente no tienen dificultad
+    val asignadaPorDocente: Boolean,
+    // "lectura" (catálogo) o "fragmento" (libro del Minedu que asignó el docente); null en backends anteriores
+    val origen: String? = null,
+    val asignacionId: Long? = null
+) {
+    // Lo que se manda al subir el audio para que el backend busque el texto en la tabla correcta
+    val origenParaEnviar: String get() = origen ?: ORIGEN_LECTURA
+
+    companion object {
+        const val ORIGEN_LECTURA = "lectura"
+        const val ORIGEN_FRAGMENTO = "fragmento"
+    }
+}
 
 // Lo que puede pasar al pedir la lectura de un nivel
 sealed class ResultadoLectura {

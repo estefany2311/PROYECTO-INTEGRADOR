@@ -2,6 +2,7 @@ package com.proyecto.movil.model.repository
 
 import com.google.gson.Gson
 import com.proyecto.movil.model.AudioRecibido
+import com.proyecto.movil.model.LecturaNivel
 import com.proyecto.movil.model.ResultadoEnvio
 import com.proyecto.movil.model.remote.ApiService
 import com.proyecto.movil.model.remote.CuerpoConProgreso
@@ -15,6 +16,10 @@ import java.io.File
 // Interfaz: en las pruebas del ViewModel se reemplaza por una versión falsa
 interface IAudioRepository {
     suspend fun enviar(nivelId: Int, lecturaId: Long, archivo: File, alAvanzar: (Float) -> Unit): ResultadoEnvio
+
+    // Con origen ("lectura" o "fragmento"). Por defecto va como lectura, así las versiones falsas no cambian
+    suspend fun enviar(nivelId: Int, lecturaId: Long, origen: String, archivo: File, alAvanzar: (Float) -> Unit): ResultadoEnvio =
+        enviar(nivelId, lecturaId, archivo, alAvanzar)
 }
 
 // T-417 (US-13): sube la grabación al backend estudiante (T-413/T-414); el token lo pone el interceptor
@@ -22,12 +27,16 @@ class AudioRepository : IAudioRepository {
     private val api by lazy { RetrofitClient.instance.create(ApiService::class.java) }
     private val gson = Gson()
 
-    override suspend fun enviar(nivelId: Int, lecturaId: Long, archivo: File, alAvanzar: (Float) -> Unit): ResultadoEnvio {
+    override suspend fun enviar(nivelId: Int, lecturaId: Long, archivo: File, alAvanzar: (Float) -> Unit): ResultadoEnvio =
+        enviar(nivelId, lecturaId, LecturaNivel.ORIGEN_LECTURA, archivo, alAvanzar)
+
+    override suspend fun enviar(nivelId: Int, lecturaId: Long, origen: String, archivo: File, alAvanzar: (Float) -> Unit): ResultadoEnvio {
         return try {
             val cuerpo = CuerpoConProgreso(archivo, "audio/wav".toMediaType(), alAvanzar)
             val audio = MultipartBody.Part.createFormData("audio", archivo.name, cuerpo)
             val lectura = lecturaId.toString().toRequestBody("text/plain".toMediaType())
-            val respuesta = api.subirAudio(nivelId, lectura, audio)
+            val textoOrigen = origen.toRequestBody("text/plain".toMediaType())
+            val respuesta = api.subirAudio(nivelId, lectura, textoOrigen, audio)
             val recibido = respuesta.body()
             when {
                 respuesta.isSuccessful && recibido != null -> ResultadoEnvio.Exito(recibido)

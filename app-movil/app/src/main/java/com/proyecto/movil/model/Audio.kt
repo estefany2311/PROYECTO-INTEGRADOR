@@ -6,7 +6,8 @@ data class AudioRecibido(
     val nivelId: Int,
     val lecturaId: Long,
     val duracionMs: Long,
-    val estado: String
+    val estado: String,
+    val origen: String? = null
 )
 
 sealed class ResultadoEnvio {

@@ -87,7 +87,7 @@ fun PantallaGrabacion(
             reproduccion = reproduccion,
             onEscuchar = grabacionViewModel::escuchar,
             // T-417: sube el audio con el id de la lectura que tenía en pantalla
-            onEnviar = { lecturaActual?.let { grabacionViewModel.enviar(nivelId, it.lecturaId) } }
+            onEnviar = { lecturaActual?.let { grabacionViewModel.enviar(nivelId, it.lecturaId, it.origenParaEnviar) } }
         )
     }
 }

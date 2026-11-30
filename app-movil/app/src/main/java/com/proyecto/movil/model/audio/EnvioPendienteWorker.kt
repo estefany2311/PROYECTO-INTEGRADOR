@@ -4,6 +4,7 @@ import android.content.Context
 import androidx.work.CoroutineWorker
 import androidx.work.WorkerParameters
 import com.proyecto.movil.Dependencias
+import com.proyecto.movil.model.LecturaNivel
 import com.proyecto.movil.model.ResultadoEnvio
 import com.proyecto.movil.model.repository.AudioRepository
 import com.proyecto.movil.model.repository.IAudioRepository
@@ -21,13 +22,16 @@ class EnvioPendienteWorker(
         intento = runAttemptCount,
         almacen = Dependencias.almacenGrabaciones,
         sesionActual = { Dependencias.almacenSesion.leer()?.estudianteId },
-        audios = AudioRepository()
+        audios = AudioRepository(),
+        // Trabajos que quedaron en cola antes de este cambio no traen origen: eran lecturas
+        origen = inputData.getString(ORIGEN) ?: LecturaNivel.ORIGEN_LECTURA
     )
 
     companion object {
         const val ESTUDIANTE = "estudianteId"
         const val NIVEL = "nivelId"
         const val LECTURA = "lecturaId"
+        const val ORIGEN = "origen"
         const val INTENTOS_MAXIMOS = 10
 
         // Separado del Worker para poder probarlo sin WorkManager
@@ -38,12 +42,13 @@ class EnvioPendienteWorker(
             intento: Int,
             almacen: AlmacenGrabaciones,
             sesionActual: () -> Long?,
-            audios: IAudioRepository
+            audios: IAudioRepository,
+            origen: String = LecturaNivel.ORIGEN_LECTURA
         ): Result {
             val grabacion = almacen.guardada(estudianteId, nivelId) ?: return Result.success()   // ya no hay nada que enviar
             // El token es del niño que tiene la sesión abierta: si es otro, se espera a que vuelva a entrar
             if (sesionActual() != estudianteId) return reintentar(intento)
-            return when (audios.enviar(nivelId, lecturaId, grabacion.archivo) {}) {
+            return when (audios.enviar(nivelId, lecturaId, origen, grabacion.archivo) {}) {
                 is ResultadoEnvio.Exito -> {
                     almacen.borrar(estudianteId, nivelId)
                     Result.success()

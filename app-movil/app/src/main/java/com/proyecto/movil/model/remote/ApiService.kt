@@ -69,6 +69,7 @@ interface ApiService {
     suspend fun subirAudio(
         @Path("nivelId") nivelId: Int,
         @Part("lecturaId") lecturaId: RequestBody,
+        @Part("origen") origen: RequestBody,   // "lectura" o "fragmento"
         @Part audio: MultipartBody.Part
     ): Response<AudioRecibido>
 

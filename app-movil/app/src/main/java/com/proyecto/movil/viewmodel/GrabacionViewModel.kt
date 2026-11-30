@@ -3,6 +3,7 @@ package com.proyecto.movil.viewmodel
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.proyecto.movil.Dependencias
+import com.proyecto.movil.model.LecturaNivel
 import com.proyecto.movil.model.ResultadoEnvio
 import com.proyecto.movil.model.audio.AlmacenGrabaciones
 import com.proyecto.movil.model.audio.GrabadoraWav
@@ -162,7 +163,8 @@ class GrabacionViewModel(
     }
 
     // T-417: sube la grabación; si no hay internet se puede reintentar sin volver a grabar
-    fun enviar(nivelId: Int, lecturaId: Long) {
+    // origen: "lectura" o "fragmento" (de LecturaNivel.origenParaEnviar)
+    fun enviar(nivelId: Int, lecturaId: Long, origen: String = LecturaNivel.ORIGEN_LECTURA) {
         val grabacion = when (val estado = _uiState.value) {
             is GrabacionUiState.Grabada -> estado.grabacion
             is GrabacionUiState.ErrorEnvio -> estado.grabacion
@@ -172,12 +174,12 @@ class GrabacionViewModel(
         pausar()
         // T-419: sin internet ni se intenta; queda en la cola
         if (!hayInternet()) {
-            ponerEnCola(grabacion, nivelId, lecturaId)
+            ponerEnCola(grabacion, nivelId, lecturaId, origen)
             return
         }
         _uiState.value = GrabacionUiState.Enviando(grabacion, 0f)
         envio = viewModelScope.launch {
-            val resultado = audios.enviar(nivelId, lecturaId, grabacion.archivo) { progreso ->
+            val resultado = audios.enviar(nivelId, lecturaId, origen, grabacion.archivo) { progreso ->
                 val estado = _uiState.value
                 if (estado is GrabacionUiState.Enviando) _uiState.value = estado.copy(progreso = progreso)
             }
@@ -190,7 +192,7 @@ class GrabacionViewModel(
                 }
                 is ResultadoEnvio.Rechazado -> GrabacionUiState.ErrorEnvio(grabacion, resultado.mensaje, puedeReintentar = false)
                 ResultadoEnvio.SinConexion -> {
-                    ponerEnCola(grabacion, nivelId, lecturaId)   // T-419
+                    ponerEnCola(grabacion, nivelId, lecturaId, origen)   // T-419
                     return@launch
                 }
                 ResultadoEnvio.SesionVencida -> GrabacionUiState.ErrorEnvio(grabacion, MENSAJE_SESION_VENCIDA, puedeReintentar = false)
@@ -198,8 +200,8 @@ class GrabacionViewModel(
         }
     }
 
-    private fun ponerEnCola(grabacion: Grabacion, nivelId: Int, lecturaId: Long) {
-        cola().programar(estudianteId(), nivelId, lecturaId)
+    private fun ponerEnCola(grabacion: Grabacion, nivelId: Int, lecturaId: Long, origen: String) {
+        cola().programar(estudianteId(), nivelId, lecturaId, origen)
         _uiState.value = GrabacionUiState.EnCola(grabacion)
     }
 
