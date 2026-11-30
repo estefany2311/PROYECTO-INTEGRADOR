@@ -81,13 +81,14 @@ public class EvidenciaRepository {
                 .optional();
     }
 
-    // T-416/T-424: guarda lo que escuchó Whisper y la calificación juntos; recién ahí pasa a "listo"
+    // T-416/T-424: guarda lo que escuchó Whisper y la precisión. Sigue en "procesando":
+    // pasa a "listo" en guardarEstrellas, para que la app no lea el resultado sin estrellas ni puntos
     @Transactional
     public void guardarResultado(long evidenciaId, Transcripcion transcripcion, ResultadoPrecision precision,
                                  List<PalabraAlineada> alineacion, LocalDateTime ahora) {
         jdbc.sql("""
                         UPDATE evidencia_lectura
-                        SET estado_ia = 'listo', transcripcion = :texto, error_ia = NULL, procesado_en = :ahora,
+                        SET transcripcion = :texto, error_ia = NULL, procesado_en = :ahora,
                             precision_pct = :precision, correctas = :correctas, evaluadas = :evaluadas,
                             cobertura_pct = :cobertura, umbral_pct = :umbral, aprobado = :aprobado
                         WHERE evidencia_id = :id
@@ -125,11 +126,12 @@ public class EvidenciaRepository {
         }
     }
 
-    // T-425: estrellas y puntos del intento, y el nivel que se abrió (null si no se abrió ninguno nuevo)
+    // T-425: estrellas y puntos del intento, y el nivel que se abrió (null si no se abrió ninguno nuevo).
+    // Es el último paso de la calificación: recién aquí la evidencia queda "listo" para la app
     public void guardarEstrellas(long evidenciaId, int estrellas, int puntos, Integer nivelDesbloqueado) {
         jdbc.sql("""
                         UPDATE evidencia_lectura
-                        SET estrellas = :estrellas, puntos = :puntos, nivel_desbloqueado = :nivel
+                        SET estrellas = :estrellas, puntos = :puntos, nivel_desbloqueado = :nivel, estado_ia = 'listo'
                         WHERE evidencia_id = :id
                         """)
                 .param("estrellas", estrellas)
