@@ -8,23 +8,31 @@ import com.proyecto.usuario.estudiante.model.TextoParaLeer;
 import com.proyecto.usuario.estudiante.repository.LecturaRepository;
 import org.springframework.stereotype.Service;
 
+import java.time.Clock;
+import java.time.LocalDate;
+import java.time.ZoneId;
 import java.util.List;
 import java.util.Optional;
 
 // Cada nivel tiene su propio texto, como en un camino de niveles:
-// 1) la tarea del docente, solo en el nivel que toca jugar de ese tipo y mientras no esté entregada;
+// 1) la tarea del docente, solo en el nivel que toca jugar de ese tipo, mientras no esté entregada
+//    ni vencida (fecha límite anterior a hoy, hora de Perú);
 // 2) el catálogo (lecturas): el nivel k del tipo usa la lectura k por dificultad, en ciclo si faltan;
 // 3) si el catálogo está vacío, la lectura base del módulo (lectura_base), también en ciclo;
 // 4) si tampoco hay base, LecturaNoDisponible
 @Service
 public class LecturaService {
 
+    private static final ZoneId PERU = ZoneId.of("America/Lima");
+
     private final NivelService niveles;
     private final LecturaRepository lecturas;
+    private final Clock reloj;
 
-    public LecturaService(NivelService niveles, LecturaRepository lecturas) {
+    public LecturaService(NivelService niveles, LecturaRepository lecturas, Clock reloj) {
         this.niveles = niveles;
         this.lecturas = lecturas;
+        this.reloj = reloj;
     }
 
     public LecturaNivelResponse lecturaDelNivel(long estudianteId, int nivelId) {
@@ -33,10 +41,14 @@ public class LecturaService {
         List<NivelService.EstadoNivel> delTipo = niveles.delTipo(estudianteId, tipo);
 
         if (nivelQueTocaJugar(delTipo).filter(id -> id == nivelId).isPresent()) {
-            Optional<TextoParaLeer> tarea = lecturas.tareaPendiente(estudianteId, tipo);
+            LocalDate hoy = LocalDate.now(reloj.withZone(PERU));
+            Optional<TextoParaLeer> tarea = lecturas.tareaPendiente(estudianteId, tipo, hoy)
+                    .filter(t -> !t.vencida(hoy));
             if (tarea.isPresent()) {
                 TextoParaLeer t = tarea.get();
-                return respuesta(nivelId, t.lectura(), true, t.origen(), t.asignacionId());
+                Lectura l = t.lectura();
+                return new LecturaNivelResponse(nivelId, l.id(), l.titulo(), l.texto(), l.grado(), l.dificultad(),
+                        true, t.origen(), t.asignacionId(), t.fechaLimite());
             }
         }
 

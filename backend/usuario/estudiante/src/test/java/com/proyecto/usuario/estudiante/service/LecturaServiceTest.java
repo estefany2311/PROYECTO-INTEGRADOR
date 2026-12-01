@@ -10,6 +10,10 @@ import com.proyecto.usuario.estudiante.service.NivelService.EstadoNivel;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 
+import java.time.Clock;
+import java.time.Instant;
+import java.time.LocalDate;
+import java.time.ZoneOffset;
 import java.util.List;
 import java.util.Optional;
 
@@ -23,6 +27,9 @@ class LecturaServiceTest {
     private static final String DESBLOQUEADO = NivelService.DESBLOQUEADO;
     private static final String COMPLETADO = NivelService.COMPLETADO;
     private static final String BLOQUEADO = NivelService.BLOQUEADO;
+    // En UTC ya es 2 de diciembre, pero en Perú todavía es 1 de diciembre a las 10 de la noche
+    private static final Clock RELOJ = Clock.fixed(Instant.parse("2026-12-02T03:00:00Z"), ZoneOffset.UTC);
+    private static final LocalDate HOY = LocalDate.of(2026, 12, 1);
 
     private final Lectura basica = new Lectura(3, "El cóndor", "Había una vez un cóndor.", "lectura", 2, "basica");
     private final Lectura intermedia = new Lectura(4, "El río", "El río baja de los Andes.", "lectura", 2, "intermedia");
@@ -38,14 +45,14 @@ class LecturaServiceTest {
     void preparar() {
         niveles = mock(NivelService.class);
         lecturas = mock(LecturaRepository.class);
-        service = new LecturaService(niveles, lecturas);
+        service = new LecturaService(niveles, lecturas, RELOJ);
         // Niveles 1 y 4 son de lectura; 3 y 6 de oralidad (como en la base)
         when(niveles.detalle(eq(7L), anyInt())).thenAnswer(i -> {
             int id = i.getArgument(1);
             String tipo = (id == 3 || id == 6) ? "oralidad" : "lectura";
             return new NivelDetalleResponse(id, id, "Nivel " + id, tipo, "", DESBLOQUEADO, 0);
         });
-        when(lecturas.tareaPendiente(anyLong(), anyString())).thenReturn(Optional.empty());
+        when(lecturas.tareaPendiente(anyLong(), anyString(), any())).thenReturn(Optional.empty());
         when(lecturas.catalogo(anyLong(), anyString())).thenReturn(List.of());
         when(lecturas.base(anyLong(), anyString())).thenReturn(List.of());
     }
@@ -83,7 +90,7 @@ class LecturaServiceTest {
     void laTareaApareceSoloEnElNivelQueTocaJugar() {
         lecturaConEstados(COMPLETADO, DESBLOQUEADO);
         when(lecturas.catalogo(7L, "lectura")).thenReturn(List.of(basica, intermedia));
-        when(lecturas.tareaPendiente(7L, "lectura")).thenReturn(Optional.of(new TextoParaLeer("fragmento", fragmento, 40L)));
+        when(lecturas.tareaPendiente(7L, "lectura", HOY)).thenReturn(Optional.of(new TextoParaLeer("fragmento", fragmento, 40L)));
 
         LecturaNivelResponse actual = service.lecturaDelNivel(7L, 4);
         LecturaNivelResponse completado = service.lecturaDelNivel(7L, 1);
@@ -101,7 +108,7 @@ class LecturaServiceTest {
     @Test
     void unaLecturaAsignadaTambienTraeSuTarea() {
         lecturaConEstados(DESBLOQUEADO, BLOQUEADO);
-        when(lecturas.tareaPendiente(7L, "lectura")).thenReturn(Optional.of(new TextoParaLeer("lectura", basica, 33L)));
+        when(lecturas.tareaPendiente(7L, "lectura", HOY)).thenReturn(Optional.of(new TextoParaLeer("lectura", basica, 33L)));
 
         LecturaNivelResponse r = service.lecturaDelNivel(7L, 1);
 
@@ -115,7 +122,7 @@ class LecturaServiceTest {
         lecturaConEstados(COMPLETADO, DESBLOQUEADO);
         when(lecturas.catalogo(7L, "lectura")).thenReturn(List.of(basica, intermedia));
         // tareaPendiente ya no la devuelve: existe una evidencia con su asignacion_id
-        when(lecturas.tareaPendiente(7L, "lectura")).thenReturn(Optional.empty());
+        when(lecturas.tareaPendiente(7L, "lectura", HOY)).thenReturn(Optional.empty());
 
         LecturaNivelResponse r = service.lecturaDelNivel(7L, 4);
 
@@ -129,10 +136,62 @@ class LecturaServiceTest {
     void siTodoElTipoEstaCompletadoLaTareaVaEnElUltimoNivel() {
         lecturaConEstados(COMPLETADO, COMPLETADO);
         when(lecturas.catalogo(7L, "lectura")).thenReturn(List.of(basica, intermedia));
-        when(lecturas.tareaPendiente(7L, "lectura")).thenReturn(Optional.of(new TextoParaLeer("fragmento", fragmento, 40L)));
+        when(lecturas.tareaPendiente(7L, "lectura", HOY)).thenReturn(Optional.of(new TextoParaLeer("fragmento", fragmento, 40L)));
 
         assertEquals(12L, service.lecturaDelNivel(7L, 4).lecturaId());
         assertEquals(3L, service.lecturaDelNivel(7L, 1).lecturaId());
+    }
+
+    // Plazo de la tarea: vencida si su fecha límite es anterior a hoy (hora de Perú)
+    @Test
+    void unaTareaVencidaNoSeMuestraYElNivelUsaSuTexto() {
+        lecturaConEstados(COMPLETADO, DESBLOQUEADO);
+        when(lecturas.catalogo(7L, "lectura")).thenReturn(List.of(basica, intermedia));
+        when(lecturas.tareaPendiente(7L, "lectura", HOY)).thenReturn(Optional.of(
+                new TextoParaLeer("fragmento", fragmento, 40L, LocalDate.of(2026, 11, 30))));
+
+        LecturaNivelResponse r = service.lecturaDelNivel(7L, 4);
+
+        assertEquals(4L, r.lecturaId());
+        assertEquals("lectura", r.origen());
+        assertFalse(r.asignadaPorDocente());
+        assertNull(r.fechaLimite());
+    }
+
+    @Test
+    void unaTareaVencidaConCatalogoVacioUsaLaBase() {
+        lecturaConEstados(COMPLETADO, DESBLOQUEADO);
+        when(lecturas.base(7L, "lectura")).thenReturn(List.of(base1, base2));
+        when(lecturas.tareaPendiente(7L, "lectura", HOY)).thenReturn(Optional.of(
+                new TextoParaLeer("fragmento", fragmento, 40L, LocalDate.of(2026, 11, 30))));
+
+        LecturaNivelResponse r = service.lecturaDelNivel(7L, 4);
+
+        assertEquals(22L, r.lecturaId());
+        assertEquals("base", r.origen());
+    }
+
+    @Test
+    void unaTareaQueVenceHoySiSeMuestraConSuFechaLimite() {
+        lecturaConEstados(COMPLETADO, DESBLOQUEADO);
+        when(lecturas.tareaPendiente(7L, "lectura", HOY)).thenReturn(Optional.of(
+                new TextoParaLeer("fragmento", fragmento, 40L, HOY)));
+
+        LecturaNivelResponse r = service.lecturaDelNivel(7L, 4);
+
+        assertTrue(r.asignadaPorDocente());
+        assertEquals(12L, r.lecturaId());
+        assertEquals(HOY, r.fechaLimite());
+    }
+
+    @Test
+    void elPlazoSeCalculaConLaFechaDePeru() {
+        lecturaConEstados(DESBLOQUEADO, BLOQUEADO);
+        when(lecturas.catalogo(7L, "lectura")).thenReturn(List.of(basica));
+
+        service.lecturaDelNivel(7L, 1);
+
+        verify(lecturas).tareaPendiente(7L, "lectura", HOY);
     }
 
     @Test

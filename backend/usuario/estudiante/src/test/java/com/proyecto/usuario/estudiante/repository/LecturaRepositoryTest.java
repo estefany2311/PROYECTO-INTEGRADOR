@@ -5,6 +5,8 @@ import org.junit.jupiter.api.Test;
 import org.mockito.ArgumentCaptor;
 import org.springframework.jdbc.core.simple.JdbcClient;
 
+import java.time.LocalDate;
+
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.Mockito.*;
 
@@ -43,6 +45,17 @@ class LecturaRepositoryTest {
         String sql = sqlEnviado();
         assertTrue(sql.contains("JOIN aula a ON a.id = e.aula_id"));
         assertTrue(sql.contains("(l.docente_id IS NULL OR l.docente_id = a.docente_id)"));
+    }
+
+    @Test
+    void laTareaPendienteDejaFueraLasEntregadasYLasVencidas() {
+        repositorio.tareaPendiente(8L, "lectura", LocalDate.of(2026, 12, 1));
+
+        ArgumentCaptor<String> sql = ArgumentCaptor.forClass(String.class);
+        verify(jdbc, atLeastOnce()).sql(sql.capture());
+        String consulta = sql.getAllValues().get(sql.getAllValues().size() - 1).replaceAll("\\s+", " ");
+        assertTrue(consulta.contains("NOT EXISTS (SELECT 1 FROM evidencia_lectura el WHERE el.asignacion_id = x.asignacion_id)"));
+        assertTrue(consulta.contains("(x.fecha_limite IS NULL OR x.fecha_limite >= :hoy)"));
     }
 
     @Test

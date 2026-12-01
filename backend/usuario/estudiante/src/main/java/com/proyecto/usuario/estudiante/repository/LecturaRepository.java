@@ -6,6 +6,7 @@ import org.springframework.jdbc.core.RowMapper;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.stereotype.Repository;
 
+import java.time.LocalDate;
 import java.util.List;
 import java.util.Optional;
 
@@ -19,7 +20,8 @@ public class LecturaRepository {
             rs.getString("tipo_reto"), rs.getInt("grado"), rs.getString("dificultad"));
 
     private static final RowMapper<TextoParaLeer> ASIGNADA = (rs, n) -> new TextoParaLeer(
-            rs.getString("origen"), LECTURA.mapRow(rs, n), rs.getObject("asignacion_id", Long.class));
+            rs.getString("origen"), LECTURA.mapRow(rs, n), rs.getObject("asignacion_id", Long.class),
+            rs.getObject("fecha_limite", LocalDate.class));
 
     private final JdbcClient jdbc;
 
@@ -31,11 +33,12 @@ public class LecturaRepository {
     }
 
     // La tarea más reciente del docente para este tipo de reto (lectura o fragmento) que el alumno
-    // todavía no entregó; entregada = ya hay una evidencia_lectura con ese asignacion_id
-    public Optional<TextoParaLeer> tareaPendiente(long estudianteId, String tipoReto) {
+    // todavía no entregó y cuyo plazo no venció; entregada = ya hay una evidencia_lectura con ese asignacion_id.
+    // hoy es la fecha de Perú; sin fecha límite la tarea no vence
+    public Optional<TextoParaLeer> tareaPendiente(long estudianteId, String tipoReto, LocalDate hoy) {
         String lecturas = """
                 SELECT 'lectura' AS origen, l.id, l.titulo, l.texto, l.tipo_reto, l.grado, l.dificultad,
-                       a.id AS asignacion_id, a.fecha_asignacion
+                       a.id AS asignacion_id, a.fecha_asignacion, a.fecha_limite
                 FROM asignacion a
                 JOIN lecturas l ON l.id = a.lectura_id
                 WHERE a.estudiante_id = :e AND l.activo AND l.tipo_reto = :tipo
@@ -43,17 +46,19 @@ public class LecturaRepository {
         String fragmentos = """
                 UNION ALL
                 SELECT 'fragmento' AS origen, f.id, f.titulo, f.texto, f.tipo_reto, f.grado, NULL AS dificultad,
-                       a.id AS asignacion_id, a.fecha_asignacion
+                       a.id AS asignacion_id, a.fecha_asignacion, a.fecha_limite
                 FROM asignacion a
                 JOIN fragmento_docente f ON f.id = a.fragmento_id
                 WHERE a.estudiante_id = :e AND f.activo AND f.tipo_reto = :tipo
                 """;
         String sql = "SELECT * FROM (" + lecturas + (hayFragmentos() ? fragmentos : "") + ") x "
                 + "WHERE NOT EXISTS (SELECT 1 FROM evidencia_lectura el WHERE el.asignacion_id = x.asignacion_id) "
+                + "AND (x.fecha_limite IS NULL OR x.fecha_limite >= :hoy) "
                 + "ORDER BY x.fecha_asignacion DESC, x.asignacion_id DESC LIMIT 1";
         return jdbc.sql(sql)
                 .param("e", estudianteId)
                 .param("tipo", tipoReto)
+                .param("hoy", hoy)
                 .query(ASIGNADA)
                 .optional();
     }
