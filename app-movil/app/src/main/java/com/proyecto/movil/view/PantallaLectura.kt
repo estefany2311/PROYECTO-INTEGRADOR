@@ -2,6 +2,7 @@ package com.proyecto.movil.view
 
 import androidx.compose.foundation.ScrollState
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -142,6 +143,10 @@ private fun ColumnScope.TextoParaLeer(lectura: LecturaNivel, tamanoLetra: Int, o
             fontWeight = FontWeight.SemiBold,
             color = ColoresAventura.TextoOscuro
         )
+        if (lectura.asignadaPorDocente) {
+            Spacer(Modifier.height(12.dp))
+            EtiquetaTareaProfesor(lectura.fechaLimiteCorta)
+        }
         Spacer(Modifier.height(18.dp))
         Box(
             Modifier
@@ -197,6 +202,22 @@ private fun ColumnScope.TextoParaLeer(lectura: LecturaNivel, tamanoLetra: Int, o
                 Modifier.fillMaxWidth().testTag("boton_preguntas_lectura"), estilo = EstiloBoton.Secundario
             )
         }
+    }
+}
+
+// Etiqueta pequeña cuando el texto es una tarea que dejó el docente; con su plazo si lo tiene
+@Composable
+fun EtiquetaTareaProfesor(fechaLimiteCorta: String?, modifier: Modifier = Modifier) {
+    val texto = if (fechaLimiteCorta != null) "Tarea de tu profesor · hasta el $fechaLimiteCorta" else "Tarea de tu profesor"
+    Box(
+        modifier
+            .clip(RoundedCornerShape(50))
+            .background(ColoresAventura.AmarilloSuave)
+            .border(2.dp, ColoresAventura.AmarilloBorde, RoundedCornerShape(50))
+            .padding(horizontal = 16.dp, vertical = 6.dp)
+            .testTag("etiqueta_tarea_profesor")
+    ) {
+        Text(texto, fontSize = 18.sp, fontWeight = FontWeight.ExtraBold, color = ColoresAventura.AmarilloTexto)
     }
 }
 
@@ -273,6 +294,18 @@ fun PantallaLecturaGrandePreview() {
         ContenidoLectura(
             LecturaUiState.Exito(LECTURA_DE_PRUEBA), onVolver = {}, onGrabar = {}, onReintentar = {},
             tamanoLetra = 44, puedeAgrandar = false
+        )
+    }
+}
+
+// Tarea del docente con plazo: aparece la etiqueta amarilla arriba del texto
+@Preview(name = "Lectura · tarea del profesor", widthDp = 800, heightDp = 1280, showBackground = true)
+@Composable
+fun PantallaLecturaTareaPreview() {
+    AppMovilTheme(dynamicColor = false) {
+        ContenidoLectura(
+            LecturaUiState.Exito(LECTURA_DE_PRUEBA.copy(asignadaPorDocente = true, fechaLimite = "2026-12-05")),
+            onVolver = {}, onGrabar = {}, onReintentar = {}
         )
     }
 }
