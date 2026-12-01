@@ -43,6 +43,9 @@ import com.proyecto.movil.model.TareaPreguntas
 import com.proyecto.movil.model.fechaCorta
 import com.proyecto.movil.model.resumen
 import com.proyecto.movil.model.textoFaltan
+import com.proyecto.movil.model.ImagenFragmento
+import com.proyecto.movil.view.componentes.ImagenesFragmento
+import com.proyecto.movil.viewmodel.ImagenesViewModel
 import com.proyecto.movil.ui.theme.AppMovilTheme
 import com.proyecto.movil.ui.theme.ColoresAventura
 import com.proyecto.movil.view.componentes.BotonAventura
@@ -69,10 +72,15 @@ fun PantallaPreguntas(
     asignacionId: Long,
     nivelId: Int,
     onVolver: () -> Unit,
-    viewModel: PreguntasViewModel = viewModel()
+    viewModel: PreguntasViewModel = viewModel(),
+    imagenesViewModel: ImagenesViewModel = viewModel()
 ) {
-    LaunchedEffect(asignacionId) { viewModel.cargar(asignacionId, nivelId) }
+    LaunchedEffect(asignacionId) {
+        viewModel.cargar(asignacionId, nivelId)
+        imagenesViewModel.cargar(asignacionId)
+    }
     val estado by viewModel.uiState.collectAsStateWithLifecycle()
+    val imagenes by imagenesViewModel.imagenes.collectAsStateWithLifecycle()
 
     // El micrófono casi siempre ya está permitido por la lectura; si no, se pide al tocar "Grabar"
     val contexto = LocalContext.current
@@ -96,12 +104,17 @@ fun PantallaPreguntas(
             onTerminar = viewModel::terminarGrabacion,
             onEscuchar = viewModel::escuchar,
             onEnviarAudio = viewModel::enviarAudio
-        )
+        ),
+        imagenes
     )
 }
 
 @Composable
-fun ContenidoPreguntas(estado: PreguntasUiState, acciones: AccionesPreguntas) {
+fun ContenidoPreguntas(
+    estado: PreguntasUiState,
+    acciones: AccionesPreguntas,
+    imagenes: List<ImagenFragmento> = emptyList()
+) {
     Column(Modifier.fillMaxSize().background(ColoresAventura.Cielo)) {
         Row(
             Modifier.fillMaxWidth().background(ColoresAventura.Tarjeta).padding(horizontal = 12.dp, vertical = 6.dp),
@@ -141,13 +154,13 @@ fun ContenidoPreguntas(estado: PreguntasUiState, acciones: AccionesPreguntas) {
                     Modifier.widthIn(min = 240.dp).testTag("boton_reintentar_preguntas"), estilo = EstiloBoton.Alterno
                 )
             }
-            is PreguntasUiState.Lista -> ListaPreguntas(estado, acciones)
+            is PreguntasUiState.Lista -> ListaPreguntas(estado, acciones, imagenes)
         }
     }
 }
 
 @Composable
-private fun ListaPreguntas(estado: PreguntasUiState.Lista, acciones: AccionesPreguntas) {
+private fun ListaPreguntas(estado: PreguntasUiState.Lista, acciones: AccionesPreguntas, imagenes: List<ImagenFragmento>) {
     val tarea = estado.tarea
     val resumen = tarea.resumen()
     Column(
@@ -173,6 +186,8 @@ private fun ListaPreguntas(estado: PreguntasUiState.Lista, acciones: AccionesPre
             )
         }
 
+        // Imágenes del fragmento arriba del texto
+        ImagenesFragmento(imagenes, ancho)
         estado.lectura?.let { TextoFragmento(it, ancho) }
 
         if (tarea.lista.isEmpty()) {

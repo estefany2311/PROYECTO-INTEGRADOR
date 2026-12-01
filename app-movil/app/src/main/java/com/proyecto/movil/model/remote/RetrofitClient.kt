@@ -22,7 +22,8 @@ object RetrofitClient {
         level = HttpLoggingInterceptor.Level.BASIC   // sin cuerpos: el PIN y el token no aparecen en Logcat
         redactHeader("Authorization")
     }
-    private val okHttpClient = OkHttpClient.Builder()
+    // Público para que Coil cargue las imágenes de los fragmentos con el mismo token
+    val okHttpClient: OkHttpClient = OkHttpClient.Builder()
         // Agrega "Authorization: Bearer <token>" si hay sesión guardada
         .addInterceptor { chain ->
             val token = proveedorToken()
@@ -48,6 +49,9 @@ object RetrofitClient {
             .addConverterFactory(GsonConverterFactory.create())
             .build()
     }
+
+    // Dirección completa de una ruta del backend docente (para las imágenes que carga Coil)
+    fun urlDocente(ruta: String): String = DOCENTE_URL.trimEnd('/') + "/" + ruta.trimStart('/')
 
     // mapa de niveles (backend docente). Usa el mismo cliente, así también lleva el token
     val docente: Retrofit by lazy {

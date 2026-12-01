@@ -38,6 +38,9 @@ import com.proyecto.movil.view.componentes.BotonAventura
 import com.proyecto.movil.view.componentes.EstiloBoton
 import com.proyecto.movil.view.componentes.Koala
 import com.proyecto.movil.viewmodel.LecturaViewModel
+import com.proyecto.movil.viewmodel.ImagenesViewModel
+import com.proyecto.movil.model.ImagenFragmento
+import com.proyecto.movil.view.componentes.ImagenesFragmento
 
 
 @Composable
@@ -46,12 +49,21 @@ fun PantallaLectura(
     onVolver: () -> Unit,
     onGrabar: (LecturaNivel) -> Unit,
     onPreguntas: (LecturaNivel) -> Unit = {},
-    viewModel: LecturaViewModel = viewModel()
+    viewModel: LecturaViewModel = viewModel(),
+    imagenesViewModel: ImagenesViewModel = viewModel()
 ) {
     val estado by viewModel.uiState.collectAsStateWithLifecycle()
     val indice by viewModel.indiceTamano.collectAsStateWithLifecycle()
+    val imagenes by imagenesViewModel.imagenes.collectAsStateWithLifecycle()
 
     LaunchedEffect(nivelId) { viewModel.cargar(nivelId) }
+    // Solo un fragmento asignado puede traer imágenes; se piden aparte y nunca frenan la lectura
+    val lectura = (estado as? LecturaUiState.Exito)?.lectura
+    LaunchedEffect(lectura?.origen, lectura?.asignacionId) {
+        if (lectura != null) {
+            imagenesViewModel.cargar(lectura.asignacionId.takeIf { lectura.origen == LecturaNivel.ORIGEN_FRAGMENTO })
+        }
+    }
 
     ContenidoLectura(
         estado = estado,
@@ -63,7 +75,8 @@ fun PantallaLectura(
         puedeAchicar = indice > 0,
         puedeAgrandar = indice < LecturaViewModel.TAMANOS_LETRA.lastIndex,
         onAchicar = viewModel::achicarLetra,
-        onAgrandar = viewModel::agrandarLetra
+        onAgrandar = viewModel::agrandarLetra,
+        imagenes = imagenes
     )
 }
 
@@ -79,7 +92,8 @@ fun ContenidoLectura(
     puedeAgrandar: Boolean = true,
     onAchicar: () -> Unit = {},
     onAgrandar: () -> Unit = {},
-    onPreguntas: (LecturaNivel) -> Unit = {}
+    onPreguntas: (LecturaNivel) -> Unit = {},
+    imagenes: List<ImagenFragmento> = emptyList()
 ) {
     Column(
         Modifier
@@ -109,7 +123,8 @@ fun ContenidoLectura(
                     color = ColoresAventura.Turquesa, trackColor = ColoresAventura.Linea, strokeWidth = 7.dp,
                     modifier = Modifier.padding(48.dp).size(64.dp).testTag("cargando_lectura")
                 )
-            is LecturaUiState.Exito -> TextoParaLeer(estado.lectura, tamanoLetra, { onPreguntas(estado.lectura) }) { onGrabar(estado.lectura) }
+            is LecturaUiState.Exito ->
+                TextoParaLeer(estado.lectura, tamanoLetra, imagenes, { onPreguntas(estado.lectura) }) { onGrabar(estado.lectura) }
             is LecturaUiState.Error -> MensajeError(estado, onReintentar, onVolver)
         }
     }
@@ -130,7 +145,13 @@ private fun BotonTamano(texto: String, descripcion: String, habilitado: Boolean,
 
 // El texto ocupa el espacio libre y se desliza solo él; el botón de grabar queda fijo abajo
 @Composable
-private fun ColumnScope.TextoParaLeer(lectura: LecturaNivel, tamanoLetra: Int, onPreguntas: () -> Unit, onGrabar: () -> Unit) {
+private fun ColumnScope.TextoParaLeer(
+    lectura: LecturaNivel,
+    tamanoLetra: Int,
+    imagenes: List<ImagenFragmento>,
+    onPreguntas: () -> Unit,
+    onGrabar: () -> Unit
+) {
     val desplazamiento = rememberScrollState()
     Column(
         Modifier.widthIn(max = 720.dp).fillMaxWidth().weight(1f),
@@ -169,6 +190,11 @@ private fun ColumnScope.TextoParaLeer(lectura: LecturaNivel, tamanoLetra: Int, o
                     .padding(horizontal = 28.dp, vertical = 24.dp)
                     .testTag("texto_lectura")
             ) {
+                // Imágenes que el docente recortó del libro, arriba del texto (se deslizan con él)
+                if (imagenes.isNotEmpty()) {
+                    ImagenesFragmento(imagenes)
+                    Spacer(Modifier.height(20.dp))
+                }
                 // El título no pasa de 34 sp y tiene su propio interlineado: si ocupa dos líneas no se montan
                 val tamanoTitulo = minOf(tamanoLetra, 34)
                 Text(
