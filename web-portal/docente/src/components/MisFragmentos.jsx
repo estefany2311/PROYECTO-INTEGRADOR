@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
 import { eliminarFragmento, listarFragmentos } from "../api";
-import { MAXIMO_PALABRAS, contarPalabras } from "../palabras";
+import { MAXIMO_PALABRAS, pasaDelMaximo } from "../palabras";
 import AsignarFragmento from "./AsignarFragmento";
 
 // Catálogo: los fragmentos que este docente guardó desde la Biblioteca.
@@ -91,7 +91,7 @@ export default function MisFragmentos() {
                 </details>
 
                 <div className="mt-auto d-flex flex-wrap gap-2">
-                  {contarPalabras(f.texto) > MAXIMO_PALABRAS ? (
+                  {pasaDelMaximo(f.tipoReto, f.texto) ? (
                     <span className="small text-danger w-100">
                       Pasa de {MAXIMO_PALABRAS} palabras: no se puede asignar.
                     </span>

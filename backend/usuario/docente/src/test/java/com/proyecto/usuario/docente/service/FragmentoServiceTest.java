@@ -128,8 +128,13 @@ class FragmentoServiceTest {
     }
 
     @Test
-    void losFragmentosNoSonDeEscritura() {
+    void escrituraNoTieneElMaximoDeLasGrabaciones() {
+        FragmentoService.validarAsignable("escritura", "sol ".repeat(150));
+    }
+
+    @Test
+    void unTipoDeRetoDesconocidoSeRechaza() {
         assertThrows(ReglaNegocioException.class,
-                () -> FragmentoService.validarAsignable("escritura", "El sol."));
+                () -> FragmentoService.validarAsignable("dibujo", "El sol."));
     }
 }

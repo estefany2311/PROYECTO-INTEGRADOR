@@ -23,6 +23,8 @@ public class FragmentoService {
 
     // acordado con el módulo estudiante: el audio dura como máximo 2 minutos
     static final int MAXIMO_PALABRAS = 100;
+    private static final String ESCRITURA = "escritura";
+    private static final List<String> TIPOS_RETO = List.of("lectura", ESCRITURA, "oralidad");
 
     private final FragmentoDocenteRepository fragmentoRepository;
     private final LibroRepository libroRepository;
@@ -81,11 +83,14 @@ public class FragmentoService {
         }
     }
 
-    // lo que la app del alumno puede evaluar: lectura u oralidad, y texto corto
+    // tipos de reto válidos; el máximo de palabras es solo para los que se graban
     static void validarAsignable(String tipoReto, String texto) {
-        if (!"lectura".equals(tipoReto) && !"oralidad".equals(tipoReto)) {
+        if (!TIPOS_RETO.contains(tipoReto)) {
             throw new ReglaNegocioException(
-                    "El tipo de reto debe ser lectura u oralidad", HttpStatus.BAD_REQUEST);
+                    "El tipo de reto debe ser lectura, escritura u oralidad", HttpStatus.BAD_REQUEST);
+        }
+        if (ESCRITURA.equals(tipoReto)) {
+            return; // el alumno escribe: no hay grabación que limitar
         }
         int palabras = FormulaEscritura.contarPalabras(texto);
         if (palabras > MAXIMO_PALABRAS) {

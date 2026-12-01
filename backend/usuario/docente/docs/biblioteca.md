@@ -34,8 +34,9 @@ en su propio catálogo.
 Responde `{fragmentoId, asignados, yaLoTenian}`. Siempre se crea una fila por
 alumno activo.
 
-- Máximo **100 palabras** (la app graba hasta 2 minutos) y solo `lectura` u
-  `oralidad`.
+- Tipos de reto: `lectura`, `escritura` y `oralidad`, para los grados 1 a 6.
+- Máximo **100 palabras** solo en `lectura` y `oralidad` (la app graba hasta 2
+  minutos). `escritura` no tiene ese tope (hasta 5000 caracteres).
 - Eliminar un fragmento ya asignado lo desactiva (`activo = false`).
 - El seguimiento (**Tareas**) y la entrega funcionan igual que con las lecturas.
 
@@ -50,7 +51,7 @@ alumno activo.
 | `libro_id`, `libro_titulo` | libro de origen |
 | `pagina_desde`, `pagina_hasta` | páginas del visor |
 | `titulo`, `texto` | texto plano revisado por el docente |
-| `tipo_reto` | `lectura` u `oralidad` (puede haber filas inactivas de `escritura`) |
+| `tipo_reto` | `lectura`, `escritura` u `oralidad` |
 | `grado` | 1 a 6, el mismo id de `estudiante.grado_id` (el grado del libro) |
 | `activo` | `true` por defecto |
 | `creado_en` | fecha de creación |

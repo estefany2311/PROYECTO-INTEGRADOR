@@ -30,8 +30,8 @@ public record FragmentoRequest(
         String texto,
 
         @NotBlank(message = "Elige el tipo de reto")
-        @Pattern(regexp = "lectura|oralidad",
-                message = "El tipo de reto debe ser lectura u oralidad")
+        @Pattern(regexp = "lectura|escritura|oralidad",
+                message = "El tipo de reto debe ser lectura, escritura u oralidad")
         String tipoReto
 ) {
 }

@@ -29,7 +29,7 @@ import java.util.stream.Stream;
  * límite, el seguimiento y la entrega funcionan igual que con las lecturas.
  *
  * <p>Reglas: el aula y el fragmento deben ser del docente; el fragmento debe
- * estar activo, ser de lectura u oralidad y no pasar de
+ * estar activo y, si es de lectura u oralidad, no pasar de
  * {@value FragmentoService#MAXIMO_PALABRAS} palabras. Solo se asigna a alumnos
  * activos, y quien ya lo tiene se omite.</p>
  */

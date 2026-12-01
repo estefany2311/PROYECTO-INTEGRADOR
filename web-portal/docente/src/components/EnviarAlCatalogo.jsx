@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { Link } from "react-router-dom";
 import { guardarFragmento, obtenerTextoLibro } from "../api";
-import { MAXIMO_PALABRAS, contarPalabras } from "../palabras";
+import { MAXIMO_PALABRAS, contarPalabras, pasaDelMaximo } from "../palabras";
 
 // Biblioteca: del libro al catálogo en dos momentos: elegir las páginas y
 // revisar el texto antes de guardarlo.
@@ -10,6 +10,7 @@ const MAXIMO_TEXTO = 5000;
 
 const TIPOS = [
   { valor: "lectura", texto: "Lectura" },
+  { valor: "escritura", texto: "Escritura" },
   { valor: "oralidad", texto: "Oralidad" },
 ];
 
@@ -38,6 +39,8 @@ export default function EnviarAlCatalogo({ libroId, onCerrar }) {
   const [guardado, setGuardado] = useState(null);
 
   const palabras = contarPalabras(texto);
+  const demasiadoLargo = pasaDelMaximo(tipoReto, texto);
+  const seEscribe = tipoReto === "escritura";
 
   const sacarTexto = async (ev) => {
     ev.preventDefault();
@@ -76,7 +79,7 @@ export default function EnviarAlCatalogo({ libroId, onCerrar }) {
       setError(`El texto no puede superar los ${MAXIMO_TEXTO} caracteres. Recórtalo.`);
       return;
     }
-    if (palabras > MAXIMO_PALABRAS) {
+    if (demasiadoLargo) {
       setError(`El texto tiene ${palabras} palabras: el máximo es ${MAXIMO_PALABRAS}. Recórtalo.`);
       return;
     }
@@ -165,7 +168,9 @@ export default function EnviarAlCatalogo({ libroId, onCerrar }) {
           {borrador.aviso && <div className="alert alert-warning">{borrador.aviso}</div>}
 
           <label htmlFor="texto-fragmento" className="form-label fw-semibold">
-            Revisa el texto: deja solo lo que leerá tu alumno
+            {seEscribe
+              ? "Revisa el texto: deja lo que verá tu alumno para escribir"
+              : "Revisa el texto: deja solo lo que leerá tu alumno"}
           </label>
           <textarea
             id="texto-fragmento"
@@ -174,11 +179,11 @@ export default function EnviarAlCatalogo({ libroId, onCerrar }) {
             value={texto}
             onChange={(ev) => setTexto(ev.target.value)}
           />
-          <div
-            className={`form-text ${palabras > MAXIMO_PALABRAS ? "text-danger fw-semibold" : ""}`}
-          >
-            {palabras} de {MAXIMO_PALABRAS} palabras
-            {palabras > MAXIMO_PALABRAS ? ": recorta el texto para poder guardarlo" : ""}
+          <div className={`form-text ${demasiadoLargo ? "text-danger fw-semibold" : ""}`}>
+            {seEscribe
+              ? `${palabras} ${palabras === 1 ? "palabra" : "palabras"}`
+              : `${palabras} de ${MAXIMO_PALABRAS} palabras`}
+            {demasiadoLargo ? ": recorta el texto para poder guardarlo" : ""}
           </div>
 
           <div className="row g-2 mt-1">

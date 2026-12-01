@@ -72,7 +72,7 @@ describe("Enviar páginas al catálogo", () => {
     expect(screen.getByRole("link", { name: "Ver mi catálogo" })).toHaveAttribute("href", "/catalogo");
   });
 
-  it("no deja guardar más de 100 palabras ni ofrece escritura", async () => {
+  it("en lectura no deja guardar más de 100 palabras", async () => {
     api.obtenerTextoLibro.mockResolvedValue({
       desde: 18, hasta: 18, totalPaginas: 82, texto: "sol ".repeat(101), aviso: "",
     });
@@ -83,8 +83,25 @@ describe("Enviar páginas al catálogo", () => {
     await userEvent.click(screen.getByRole("button", { name: "Guardar en mi catálogo" }));
 
     expect(screen.getByText("El texto tiene 101 palabras: el máximo es 100. Recórtalo.")).toBeInTheDocument();
-    expect(screen.queryByRole("option", { name: "Escritura" })).not.toBeInTheDocument();
     expect(api.guardarFragmento).not.toHaveBeenCalled();
+  });
+
+  it("en escritura permite un texto más largo", async () => {
+    api.obtenerTextoLibro.mockResolvedValue({
+      desde: 18, hasta: 18, totalPaginas: 82, texto: "sol ".repeat(101), aviso: "",
+    });
+    api.guardarFragmento.mockResolvedValue({ id: 2, titulo: "Escribe" });
+    mostrar();
+    await sacar("18");
+
+    await userEvent.selectOptions(await screen.findByLabelText("Tipo de reto"), "escritura");
+    await userEvent.type(screen.getByLabelText("Título"), "Escribe");
+    await userEvent.click(screen.getByRole("button", { name: "Guardar en mi catálogo" }));
+
+    expect(api.guardarFragmento).toHaveBeenCalledWith(
+      expect.objectContaining({ tipoReto: "escritura" })
+    );
+    expect(await screen.findByRole("status")).toHaveTextContent("Escribe");
   });
 
   it("exige un título antes de guardar", async () => {
