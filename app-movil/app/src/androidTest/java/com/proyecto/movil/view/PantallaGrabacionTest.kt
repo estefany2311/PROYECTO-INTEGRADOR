@@ -118,7 +118,8 @@ class PantallaGrabacionTest {
 
     @Test
     fun ultimosSegundos_avisaCuantoQueda() {
-        mostrarGrabacion(GrabacionUiState.Grabando(108_000, 0.5f))
+        // Faltan 12 segundos, dure lo que dure la grabación
+        mostrarGrabacion(GrabacionUiState.Grabando(GrabacionViewModel.DURACION_MAXIMA_MS - 12_000, 0.5f))
 
         compose.onNodeWithTag("aviso_tiempo_final").assertTextContains("0:12", substring = true)
     }
@@ -129,7 +130,7 @@ class PantallaGrabacionTest {
         mostrarGrabacion(GrabacionUiState.Grabada(Grabacion(File("nivel_1.wav"), maximo), porTiempo = true))
 
         compose.onNodeWithTag("aviso_tiempo_terminado").assertIsDisplayed()
-        compose.onNodeWithTag("grabacion_terminada").assertTextContains("2:00", substring = true)
+        compose.onNodeWithTag("grabacion_terminada").assertTextContains(formatoTiempo(maximo), substring = true)
         compose.onNodeWithTag("aviso_guardada").assertIsDisplayed()
     }
 

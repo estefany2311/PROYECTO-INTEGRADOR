@@ -2,6 +2,7 @@ package com.proyecto.movil.model.remote
 import com.proyecto.movil.BuildConfig
 import okhttp3.OkHttpClient
 import okhttp3.logging.HttpLoggingInterceptor
+import java.util.concurrent.TimeUnit
 import retrofit2.Retrofit
 import retrofit2.converter.gson.GsonConverterFactory
 
@@ -33,6 +34,10 @@ object RetrofitClient {
             chain.proceed(peticion)
         }
         .addInterceptor(loggingInterceptor)
+        // Un audio de 5 minutos pesa unos 9,6 MB: más tiempo para subirlo con WiFi lento
+        .connectTimeout(15, TimeUnit.SECONDS)
+        .writeTimeout(60, TimeUnit.SECONDS)
+        .readTimeout(30, TimeUnit.SECONDS)
         .build()
 
     // Perfiles y PIN (backend estudiante)

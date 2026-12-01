@@ -23,8 +23,8 @@ class ValidadorWavTest {
     }
 
     @Test
-    void dosMinutosJustosSeAceptan() {
-        assertEquals(120_000, validador.validar(wav(120_000)));
+    void cincoMinutosJustosSeAceptan() {
+        assertEquals(300_000, validador.validar(wav(300_000)));
     }
 
     @Test
@@ -40,8 +40,8 @@ class ValidadorWavTest {
     }
 
     @Test
-    void masDeDosMinutosYMargenSeRechaza() {
-        assertThrows(AudioInvalidoException.class, () -> validador.validar(wav(130_000)));
+    void masDeCincoMinutosYMargenSeRechaza() {
+        assertThrows(AudioInvalidoException.class, () -> validador.validar(wav(310_000)));
     }
 
     @Test

@@ -89,7 +89,7 @@ class EsperaViewModel(
         const val LISTO = "listo"
         const val ERROR = "error"
         const val INTERVALO_MS = 2_000L
-        const val ESPERA_MAXIMA_MS = 180_000L   // 3 minutos: Whisper en CPU tarda con lecturas largas
+        const val ESPERA_MAXIMA_MS = 600_000L   // 10 minutos: Whisper en CPU tarda con lecturas de 5 minutos
         const val MENSAJE_ERROR_IA = "No pudimos escuchar bien tu lectura. Tu profesor igual la va a escuchar."
         const val MENSAJE_SESION_VENCIDA = "Tu sesión terminó. Tu lectura sí se envió."
         const val MENSAJE_NO_ENCONTRADA = "No encontramos tu grabación. Intenta grabar otra vez."

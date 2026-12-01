@@ -25,7 +25,7 @@ import kotlinx.coroutines.launch
 sealed class GrabacionUiState {
     object Lista : GrabacionUiState()                                        // todavía no graba
     data class Grabando(val duracionMs: Long, val nivelVoz: Float) : GrabacionUiState()
-    // T-316: porTiempo = true cuando se detuvo sola al llegar a los 2 minutos
+    // T-316: porTiempo = true cuando se detuvo sola al llegar a los 5 minutos
     // T-317: deAntes = true cuando es una grabación que ya estaba guardada en la tablet
     data class Grabada(
         val grabacion: Grabacion,
@@ -95,7 +95,7 @@ class GrabacionViewModel(
         reloj = viewModelScope.launch {
             while (isActive && grabadora.grabando) {
                 val duracion = grabadora.duracionMs
-                // T-316: al llegar a los 2 minutos se detiene sola, así el audio no crece sin control
+                // T-316: al llegar a los 5 minutos se detiene sola, así el audio no crece sin control
                 if (duracion >= DURACION_MAXIMA_MS) {
                     detenerGrabacion(porTiempo = true)
                     break
@@ -229,9 +229,9 @@ class GrabacionViewModel(
     companion object {
         const val INTERVALO_MS = 100L
         // T-315/T-316: tiempo máximo de una lectura (decisión de T-327). La barra lo muestra y ahí se detiene sola
-        const val DURACION_MAXIMA_MS = 120_000L
-        // T-316: en los últimos 15 segundos se avisa cuánto queda
-        const val AVISO_FINAL_MS = 15_000L
+        const val DURACION_MAXIMA_MS = 300_000L   // 5 minutos: lecturas de hasta 450 palabras (6.º grado)
+        // T-316: en los últimos 30 segundos se avisa cuánto queda
+        const val AVISO_FINAL_MS = 30_000L
         const val MENSAJE_SIN_MICROFONO = "No pudimos usar el micrófono. Pide ayuda a tu profesor."
         const val MENSAJE_SIN_AUDIO = "No escuchamos nada. Intenta grabar otra vez."
         const val MENSAJE_NO_SE_ESCUCHA = "No pudimos reproducir tu grabación. Vuelve a grabar."
