@@ -57,14 +57,14 @@ class AudioServiceTest {
     void guardaElAudioYCreaLaEvidenciaConElTextoLeido() {
         byte[] audio = wav(4_000);
         when(niveles.detalle(7L, 1)).thenReturn(nivel("lectura"));
-        when(lecturas.porId(3L)).thenReturn(Optional.of(LECTURA));
+        when(lecturas.porId(7L, 3L)).thenReturn(Optional.of(LECTURA));
         when(almacen.guardar(7L, 1, audio)).thenReturn("est_7/nivel_1.wav");
         when(evidencias.crearAudio(7L, 1, "est_7/nivel_1.wav", AHORA)).thenReturn(50L);
 
         AudioRecibidoResponse respuesta = service.recibir(7L, 1, 3L, audio);
 
         assertEquals(new AudioRecibidoResponse(50L, 1, 3L, 4_000, AudioService.PROCESANDO), respuesta);
-        verify(evidencias).registrarLectura(50L, 3L, null, null, "Había una vez un cóndor.", 4_000, audio.length, AHORA);
+        verify(evidencias).registrarLectura(50L, 3L, null, null, null, "Había una vez un cóndor.", 4_000, audio.length, AHORA);
         verify(almacen, never()).borrar(any());
         verify(eventos).publishEvent(new AudioRecibido(50L, "est_7/nivel_1.wav"));   // T-416: manda a transcribir
     }
@@ -73,7 +73,7 @@ class AudioServiceTest {
     void siFallaLaBaseSeBorraElArchivo() {
         byte[] audio = wav(4_000);
         when(niveles.detalle(7L, 1)).thenReturn(nivel("lectura"));
-        when(lecturas.porId(3L)).thenReturn(Optional.of(LECTURA));
+        when(lecturas.porId(7L, 3L)).thenReturn(Optional.of(LECTURA));
         when(almacen.guardar(7L, 1, audio)).thenReturn("est_7/nivel_1.wav");
         when(evidencias.crearAudio(anyLong(), anyInt(), any(), any())).thenThrow(new IllegalStateException("sin base"));
 
@@ -104,7 +104,7 @@ class AudioServiceTest {
     @Test
     void lecturaQueNoExisteResponde404() {
         when(niveles.detalle(7L, 1)).thenReturn(nivel("lectura"));
-        when(lecturas.porId(99L)).thenReturn(Optional.empty());
+        when(lecturas.porId(7L, 99L)).thenReturn(Optional.empty());
 
         assertThrows(LecturaNoEncontradaException.class, () -> service.recibir(7L, 1, 99L, wav(4_000)));
 
@@ -114,7 +114,7 @@ class AudioServiceTest {
     @Test
     void audioMuyCortoNoSeGuarda() {
         when(niveles.detalle(7L, 1)).thenReturn(nivel("lectura"));
-        when(lecturas.porId(3L)).thenReturn(Optional.of(LECTURA));
+        when(lecturas.porId(7L, 3L)).thenReturn(Optional.of(LECTURA));
 
         assertThrows(AudioInvalidoException.class, () -> service.recibir(7L, 1, 3L, wav(300)));
 
@@ -135,22 +135,62 @@ class AudioServiceTest {
         AudioRecibidoResponse respuesta = service.recibir(7L, 1, "fragmento", 12L, audio);
 
         assertEquals("fragmento", respuesta.origen());
-        verify(evidencias).registrarLectura(51L, null, 12L, 40L, "El zorro corría por el campo.", 4_000, audio.length, AHORA);
-        verify(lecturas, never()).porId(anyLong());
+        verify(evidencias).registrarLectura(51L, null, 12L, null, 40L, "El zorro corría por el campo.", 4_000, audio.length, AHORA);
+        verify(lecturas, never()).porId(anyLong(), anyLong());
+    }
+
+    // Lecturas base del módulo estudiante (V11): el texto sale de lectura_base y se guarda como base, sin tarea
+    @Test
+    void unaLecturaBaseSeGuardaConSuIdYSinTarea() {
+        byte[] audio = wav(4_000);
+        Lectura base = new Lectura(5, "Adivina quién soy", "Tengo cuatro patas.", "lectura", 2, "basica");
+        when(niveles.detalle(7L, 1)).thenReturn(nivel("lectura"));
+        when(lecturas.basePorId(5L)).thenReturn(Optional.of(base));
+        when(almacen.guardar(7L, 1, audio)).thenReturn("est_7/nivel_1.wav");
+        when(evidencias.crearAudio(7L, 1, "est_7/nivel_1.wav", AHORA)).thenReturn(53L);
+
+        AudioRecibidoResponse respuesta = service.recibir(7L, 1, "base", 5L, audio);
+
+        assertEquals("base", respuesta.origen());
+        assertEquals(5L, respuesta.lecturaId());
+        verify(evidencias).registrarLectura(53L, null, null, 5L, null, "Tengo cuatro patas.", 4_000, audio.length, AHORA);
+        verify(lecturas, never()).porId(anyLong(), anyLong());
+        verify(lecturas, never()).fragmentoPorId(anyLong());
+    }
+
+    @Test
+    void lecturaBaseQueNoExisteResponde404() {
+        when(niveles.detalle(7L, 1)).thenReturn(nivel("lectura"));
+        when(lecturas.basePorId(99L)).thenReturn(Optional.empty());
+
+        assertThrows(LecturaNoEncontradaException.class, () -> service.recibir(7L, 1, "base", 99L, wav(4_000)));
+
+        verifyNoInteractions(almacen, evidencias, eventos);
+    }
+
+    // Filtro por docente: porId no devuelve una lectura de otra aula, así que no se puede grabar
+    @Test
+    void lecturaDeOtraAulaResponde404() {
+        when(niveles.detalle(7L, 1)).thenReturn(nivel("lectura"));
+        when(lecturas.porId(7L, 30L)).thenReturn(Optional.empty());
+
+        assertThrows(LecturaNoEncontradaException.class, () -> service.recibir(7L, 1, "lectura", 30L, wav(4_000)));
+
+        verifyNoInteractions(almacen, evidencias, eventos);
     }
 
     @Test
     void unaLecturaAsignadaGuardaLaTarea() {
         byte[] audio = wav(4_000);
         when(niveles.detalle(7L, 1)).thenReturn(nivel("lectura"));
-        when(lecturas.porId(3L)).thenReturn(Optional.of(LECTURA));
+        when(lecturas.porId(7L, 3L)).thenReturn(Optional.of(LECTURA));
         when(lecturas.asignacionDe(7L, "lectura", 3L)).thenReturn(Optional.of(33L));
         when(almacen.guardar(7L, 1, audio)).thenReturn("est_7/nivel_1.wav");
         when(evidencias.crearAudio(7L, 1, "est_7/nivel_1.wav", AHORA)).thenReturn(52L);
 
         service.recibir(7L, 1, "lectura", 3L, audio);
 
-        verify(evidencias).registrarLectura(52L, 3L, null, 33L, "Había una vez un cóndor.", 4_000, audio.length, AHORA);
+        verify(evidencias).registrarLectura(52L, 3L, null, null, 33L, "Había una vez un cóndor.", 4_000, audio.length, AHORA);
     }
 
     @Test

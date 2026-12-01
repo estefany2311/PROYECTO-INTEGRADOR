@@ -13,6 +13,7 @@ import org.springframework.transaction.annotation.Transactional;
 
 import java.time.Clock;
 import java.time.LocalDateTime;
+import java.util.List;
 import java.util.Optional;
 
 @Service
@@ -33,6 +34,9 @@ public class NivelService {
         this.reglas = reglas;
         this.reloj = reloj;
     }
+
+    // Un nivel de un tipo de reto y su estado para el alumno (sin lanzar error si está bloqueado)
+    public record EstadoNivel(int nivelId, int orden, String estado) {}
 
     public NivelDetalleResponse detalle(long estudianteId, int nivelId) {
         Nivel nivel = niveles.buscarActivo(nivelId).orElseThrow(NivelNoEncontradoException::new);
@@ -77,6 +81,15 @@ public class NivelService {
                 siguiente.map(Nivel::id).orElse(null),
                 siguiente.map(Nivel::nombre).orElse(null),
                 recienDesbloqueado);
+    }
+
+    // Los niveles de un tipo, en orden, con su estado: sirve para saber qué número de nivel es y cuál toca jugar
+    public List<EstadoNivel> delTipo(long estudianteId, String tipoReto) {
+        return niveles.activosDelTipo(tipoReto).stream()
+                .map(n -> new EstadoNivel(n.id(), n.orden(), niveles.progreso(estudianteId, n.id())
+                        .map(NivelRepository.Progreso::estado)
+                        .orElseGet(() -> estadoSinProgreso(estudianteId, niveles.anterior(n.orden())))))
+                .toList();
     }
 
     private String estadoSinProgreso(long estudianteId, Optional<Nivel> anterior) {

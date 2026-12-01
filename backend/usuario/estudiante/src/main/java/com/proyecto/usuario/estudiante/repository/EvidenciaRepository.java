@@ -47,17 +47,20 @@ public class EvidenciaRepository {
                 .single();
     }
 
-    // Uno de los dos: lecturaId (catálogo) o fragmentoId (fragmento del docente). asignacionId puede ser null
-    public void registrarLectura(long evidenciaId, Long lecturaId, Long fragmentoId, Long asignacionId,
-                                 String textoLectura, long duracionMs, int tamanoBytes, LocalDateTime ahora) {
+    // Uno de los tres: lecturaId (catálogo), fragmentoId (fragmento del docente) o lecturaBaseId (V11).
+    // asignacionId puede ser null
+    public void registrarLectura(long evidenciaId, Long lecturaId, Long fragmentoId, Long lecturaBaseId,
+                                 Long asignacionId, String textoLectura, long duracionMs, int tamanoBytes,
+                                 LocalDateTime ahora) {
         jdbc.sql("""
-                        INSERT INTO evidencia_lectura (evidencia_id, lectura_id, fragmento_id, asignacion_id,
-                                                       texto_lectura, duracion_ms, tamano_bytes, creado_en)
-                        VALUES (:id, :lectura, :fragmento, :asignacion, :texto, :duracion, :tamano, :ahora)
+                        INSERT INTO evidencia_lectura (evidencia_id, lectura_id, fragmento_id, lectura_base_id,
+                                                       asignacion_id, texto_lectura, duracion_ms, tamano_bytes, creado_en)
+                        VALUES (:id, :lectura, :fragmento, :base, :asignacion, :texto, :duracion, :tamano, :ahora)
                         """)
                 .param("id", evidenciaId)
                 .param("lectura", lecturaId)
                 .param("fragmento", fragmentoId)
+                .param("base", lecturaBaseId)
                 .param("asignacion", asignacionId)
                 .param("texto", textoLectura)
                 .param("duracion", duracionMs)
@@ -76,7 +79,7 @@ public class EvidenciaRepository {
                         """)
                 .param("id", evidenciaId)
                 .query((rs, n) -> new DatosLectura(rs.getLong("estudiante_id"), rs.getInt("nivel_id"),
-                        rs.getLong("lectura_id"),   // 0 si era un fragmento; calificar solo usa el texto
+                        rs.getLong("lectura_id"),   // 0 si era un fragmento o una base; calificar solo usa el texto
                         rs.getString("texto_lectura"), rs.getLong("duracion_ms")))
                 .optional();
     }

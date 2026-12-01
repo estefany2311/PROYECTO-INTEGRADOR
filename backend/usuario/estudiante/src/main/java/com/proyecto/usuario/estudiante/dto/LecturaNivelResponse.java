@@ -1,6 +1,6 @@
 package com.proyecto.usuario.estudiante.dto;
 
-// origen: "lectura" (catálogo) o "fragmento" (libro del Minedu que asignó el docente).
+// origen: "lectura" (catálogo), "fragmento" (libro del Minedu que asignó el docente) o "base" (lectura_base).
 // La app devuelve origen y lecturaId al subir el audio
 public record LecturaNivelResponse(
         int nivelId,

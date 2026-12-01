@@ -8,6 +8,14 @@ import com.proyecto.usuario.estudiante.model.TextoParaLeer;
 import com.proyecto.usuario.estudiante.repository.LecturaRepository;
 import org.springframework.stereotype.Service;
 
+import java.util.List;
+import java.util.Optional;
+
+// Cada nivel tiene su propio texto, como en un camino de niveles:
+// 1) la tarea del docente, solo en el nivel que toca jugar de ese tipo y mientras no esté entregada;
+// 2) el catálogo (lecturas): el nivel k del tipo usa la lectura k por dificultad, en ciclo si faltan;
+// 3) si el catálogo está vacío, la lectura base del módulo (lectura_base), también en ciclo;
+// 4) si tampoco hay base, LecturaNoDisponible
 @Service
 public class LecturaService {
 
@@ -19,16 +27,48 @@ public class LecturaService {
         this.lecturas = lecturas;
     }
 
-    // Primero lo que asignó el docente (lectura o fragmento, el más reciente); si no hay, una del catálogo
     public LecturaNivelResponse lecturaDelNivel(long estudianteId, int nivelId) {
-        NivelDetalleResponse nivel = niveles.detalle(estudianteId, nivelId);
+        NivelDetalleResponse nivel = niveles.detalle(estudianteId, nivelId);   // 404 o 403 si no puede entrar
         String tipo = nivel.tipoReto();
+        List<NivelService.EstadoNivel> delTipo = niveles.delTipo(estudianteId, tipo);
 
-        return lecturas.asignada(estudianteId, tipo)
-                .map(t -> respuesta(nivelId, t.lectura(), true, t.origen(), t.asignacionId()))
-                .or(() -> lecturas.delCatalogo(estudianteId, tipo)
-                        .map(l -> respuesta(nivelId, l, false, TextoParaLeer.LECTURA, null)))
-                .orElseThrow(LecturaNoDisponibleException::new);
+        if (nivelQueTocaJugar(delTipo).filter(id -> id == nivelId).isPresent()) {
+            Optional<TextoParaLeer> tarea = lecturas.tareaPendiente(estudianteId, tipo);
+            if (tarea.isPresent()) {
+                TextoParaLeer t = tarea.get();
+                return respuesta(nivelId, t.lectura(), true, t.origen(), t.asignacionId());
+            }
+        }
+
+        int k = posicion(delTipo, nivelId);
+        List<Lectura> catalogo = lecturas.catalogo(estudianteId, tipo);
+        if (!catalogo.isEmpty()) {
+            return respuesta(nivelId, catalogo.get(k % catalogo.size()), false, TextoParaLeer.LECTURA, null);
+        }
+        List<Lectura> base = lecturas.base(estudianteId, tipo);
+        if (!base.isEmpty()) {
+            return respuesta(nivelId, base.get(k % base.size()), false, TextoParaLeer.BASE, null);
+        }
+        throw new LecturaNoDisponibleException();
+    }
+
+    // El primer nivel desbloqueado y no completado del tipo; si todos están completados, el último.
+    // Vacío si los que faltan siguen bloqueados
+    static Optional<Integer> nivelQueTocaJugar(List<NivelService.EstadoNivel> delTipo) {
+        for (NivelService.EstadoNivel n : delTipo) {
+            if (NivelService.DESBLOQUEADO.equals(n.estado())) return Optional.of(n.nivelId());
+        }
+        boolean todosCompletados = !delTipo.isEmpty()
+                && delTipo.stream().allMatch(n -> NivelService.COMPLETADO.equals(n.estado()));
+        return todosCompletados ? Optional.of(delTipo.get(delTipo.size() - 1).nivelId()) : Optional.empty();
+    }
+
+    // Qué número de nivel es dentro de su tipo, empezando en 0
+    private static int posicion(List<NivelService.EstadoNivel> delTipo, int nivelId) {
+        for (int i = 0; i < delTipo.size(); i++) {
+            if (delTipo.get(i).nivelId() == nivelId) return i;
+        }
+        return 0;
     }
 
     private static LecturaNivelResponse respuesta(int nivelId, Lectura l, boolean asignada, String origen, Long asignacionId) {

@@ -12,7 +12,8 @@ import org.springframework.web.multipart.MultipartFile;
 import java.io.IOException;
 
 // T-413 (US-13): la tablet sube la grabación de la lectura (multipart: audio + lecturaId).
-// origen = "lectura" (por defecto, apps anteriores) o "fragmento" (libro del Minedu asignado)
+// origen = "lectura" (por defecto, apps anteriores), "fragmento" (libro del Minedu asignado)
+// o "base" (lectura base del módulo estudiante)
 @RestController
 @RequestMapping("/api/estudiante/niveles")
 public class AudioController {

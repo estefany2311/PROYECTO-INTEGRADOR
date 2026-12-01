@@ -15,6 +15,7 @@ import org.springframework.transaction.annotation.Transactional;
 
 import java.time.Clock;
 import java.time.LocalDateTime;
+import java.util.Optional;
 
 // T-413/T-414/T-416 (US-13): recibe la grabación, la guarda, crea la evidencia y la manda a transcribir
 @Service
@@ -47,7 +48,7 @@ public class AudioService {
         return recibir(estudianteId, nivelId, TextoParaLeer.LECTURA, lecturaId, audio);
     }
 
-    // origen: "lectura" o "fragmento"; textoId es el id en esa tabla
+    // origen: "lectura", "fragmento" o "base"; textoId es el id en esa tabla
     @Transactional
     public AudioRecibidoResponse recibir(long estudianteId, int nivelId, String origen, long textoId, byte[] audio) {
         NivelDetalleResponse nivel = niveles.detalle(estudianteId, nivelId);   // 404 o 403 si no puede entrar
@@ -55,11 +56,14 @@ public class AudioService {
             throw new AudioInvalidoException("Este nivel es de escritura, no de lectura en voz alta");
         }
         boolean fragmento = TextoParaLeer.FRAGMENTO.equals(origen);
-        if (!fragmento && !TextoParaLeer.LECTURA.equals(origen)) {
-            throw new AudioInvalidoException("El origen debe ser lectura o fragmento");
+        boolean base = TextoParaLeer.BASE.equals(origen);
+        if (!fragmento && !base && !TextoParaLeer.LECTURA.equals(origen)) {
+            throw new AudioInvalidoException("El origen debe ser lectura, fragmento o base");
         }
-        Lectura lectura = (fragmento ? lecturas.fragmentoPorId(textoId) : lecturas.porId(textoId))
-                .orElseThrow(LecturaNoEncontradaException::new);
+        Optional<Lectura> texto = fragmento ? lecturas.fragmentoPorId(textoId)
+                : base ? lecturas.basePorId(textoId)
+                : lecturas.porId(estudianteId, textoId);
+        Lectura lectura = texto.orElseThrow(LecturaNoEncontradaException::new);
         long duracionMs = validador.validar(audio);
         // Si era una tarea del docente, se guarda para devolverle el mismo asignacionId en el resultado
         Long asignacionId = lecturas.asignacionDe(estudianteId, origen, textoId).orElse(null);
@@ -69,8 +73,8 @@ public class AudioService {
         try {
             LocalDateTime ahora = LocalDateTime.now(reloj);
             long evidenciaId = evidencias.crearAudio(estudianteId, nivelId, clave, ahora);
-            evidencias.registrarLectura(evidenciaId, fragmento ? null : textoId, fragmento ? textoId : null,
-                    asignacionId, lectura.texto(), duracionMs, audio.length, ahora);
+            evidencias.registrarLectura(evidenciaId, fragmento || base ? null : textoId, fragmento ? textoId : null,
+                    base ? textoId : null, asignacionId, lectura.texto(), duracionMs, audio.length, ahora);
             eventos.publishEvent(new AudioRecibido(evidenciaId, clave));   // T-416: Whisper empieza al confirmar
             return new AudioRecibidoResponse(evidenciaId, nivelId, textoId, duracionMs, PROCESANDO, origen);
         } catch (RuntimeException e) {

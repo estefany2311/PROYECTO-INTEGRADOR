@@ -6,9 +6,11 @@ import org.springframework.jdbc.core.RowMapper;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.stereotype.Repository;
 
+import java.util.List;
 import java.util.Optional;
 
-// Lee lecturas (módulo Admin), fragmentos (fragmento_docente, módulo docente) y asignaciones; no escribe en ellas
+// Lee lecturas (módulo Admin), fragmentos (fragmento_docente, módulo docente), asignaciones
+// y lectura_base (propia, V11); no escribe en ellas
 @Repository
 public class LecturaRepository {
 
@@ -28,8 +30,9 @@ public class LecturaRepository {
         this.jdbc = jdbc;
     }
 
-    // Lo último que el docente le asignó al alumno para este tipo de reto: lectura o fragmento, el más reciente
-    public Optional<TextoParaLeer> asignada(long estudianteId, String tipoReto) {
+    // La tarea más reciente del docente para este tipo de reto (lectura o fragmento) que el alumno
+    // todavía no entregó; entregada = ya hay una evidencia_lectura con ese asignacion_id
+    public Optional<TextoParaLeer> tareaPendiente(long estudianteId, String tipoReto) {
         String lecturas = """
                 SELECT 'lectura' AS origen, l.id, l.titulo, l.texto, l.tipo_reto, l.grado, l.dificultad,
                        a.id AS asignacion_id, a.fecha_asignacion
@@ -46,6 +49,7 @@ public class LecturaRepository {
                 WHERE a.estudiante_id = :e AND f.activo AND f.tipo_reto = :tipo
                 """;
         String sql = "SELECT * FROM (" + lecturas + (hayFragmentos() ? fragmentos : "") + ") x "
+                + "WHERE NOT EXISTS (SELECT 1 FROM evidencia_lectura el WHERE el.asignacion_id = x.asignacion_id) "
                 + "ORDER BY x.fecha_asignacion DESC, x.asignacion_id DESC LIMIT 1";
         return jdbc.sql(sql)
                 .param("e", estudianteId)
@@ -54,29 +58,67 @@ public class LecturaRepository {
                 .optional();
     }
 
-    // Si no hay asignación: una lectura activa del grado del alumno, empezando por las más fáciles
-    public Optional<Lectura> delCatalogo(long estudianteId, String tipoReto) {
+    // Catálogo del alumno: lecturas activas de su grado y tipo, generales o del docente de su aula,
+    // de la más fácil a la más difícil. El nivel k del tipo usa la lectura k
+    public List<Lectura> catalogo(long estudianteId, String tipoReto) {
         return jdbc.sql("""
                         SELECT l.id, l.titulo, l.texto, l.tipo_reto, l.grado, l.dificultad
                         FROM estudiante e
+                        JOIN aula a ON a.id = e.aula_id
                         JOIN lecturas l ON l.grado = e.grado_id
                         WHERE e.id = :e AND l.activo AND l.tipo_reto = :tipo
+                          AND (l.docente_id IS NULL OR l.docente_id = a.docente_id)
                         ORDER BY CASE l.dificultad WHEN 'basica' THEN 1 WHEN 'intermedia' THEN 2 ELSE 3 END, l.id
-                        LIMIT 1
                         """)
                 .param("e", estudianteId)
                 .param("tipo", tipoReto)
                 .query(LECTURA)
-                .optional();
+                .list();
     }
 
-    // T-413: la lectura que el alumno tenía en pantalla cuando grabó
-    public Optional<Lectura> porId(long lecturaId) {
-        return jdbc.sql("SELECT id, titulo, texto, tipo_reto, grado, dificultad FROM lecturas WHERE id = :id")
+    // Lecturas base propias del módulo (V11) para el grado del alumno, por orden
+    public List<Lectura> base(long estudianteId, String tipoReto) {
+        return jdbc.sql(SELECT_BASE + """
+                        JOIN estudiante e ON e.grado_id = b.grado
+                        WHERE e.id = :e AND b.activo AND b.tipo_reto = :tipo
+                        ORDER BY b.orden, b.id
+                        """)
+                .param("e", estudianteId)
+                .param("tipo", tipoReto)
+                .query(LECTURA)
+                .list();
+    }
+
+    // T-413: la lectura del catálogo que el alumno tenía en pantalla cuando grabó.
+    // Solo si es general o del docente de su aula, para que nadie grabe una lectura de otra aula
+    public Optional<Lectura> porId(long estudianteId, long lecturaId) {
+        return jdbc.sql("""
+                        SELECT l.id, l.titulo, l.texto, l.tipo_reto, l.grado, l.dificultad
+                        FROM lecturas l
+                        JOIN estudiante e ON e.id = :e
+                        JOIN aula a ON a.id = e.aula_id
+                        WHERE l.id = :id AND (l.docente_id IS NULL OR l.docente_id = a.docente_id)
+                        """)
+                .param("e", estudianteId)
                 .param("id", lecturaId)
                 .query(LECTURA)
                 .optional();
     }
+
+    // La lectura base que el alumno tenía en pantalla cuando grabó
+    public Optional<Lectura> basePorId(long lecturaBaseId) {
+        return jdbc.sql(SELECT_BASE + "WHERE b.id = :id")
+                .param("id", lecturaBaseId)
+                .query(LECTURA)
+                .optional();
+    }
+
+    // La dificultad de la base sale de su orden, para que la app la muestre igual que en el catálogo
+    private static final String SELECT_BASE = """
+            SELECT b.id, b.titulo, b.texto, b.tipo_reto, b.grado,
+                   CASE b.orden WHEN 1 THEN 'basica' WHEN 2 THEN 'intermedia' ELSE 'avanzada' END AS dificultad
+            FROM lectura_base b
+            """;
 
     // El fragmento que el alumno tenía en pantalla cuando grabó
     public Optional<Lectura> fragmentoPorId(long fragmentoId) {
@@ -92,6 +134,7 @@ public class LecturaRepository {
 
     // La tarea más reciente del alumno con ese texto, para devolverle al docente su asignacionId
     public Optional<Long> asignacionDe(long estudianteId, String origen, long textoId) {
+        if (TextoParaLeer.BASE.equals(origen)) return Optional.empty();   // la base nunca es tarea
         boolean fragmento = TextoParaLeer.FRAGMENTO.equals(origen);
         if (fragmento && !hayFragmentos()) return Optional.empty();
         String columna = fragmento ? "fragmento_id" : "lectura_id";
