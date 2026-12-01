@@ -7,13 +7,9 @@ import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.Button
-import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -40,6 +36,7 @@ import com.proyecto.movil.ui.theme.ColoresAventura
 import com.proyecto.movil.viewmodel.LecturaUiState
 import com.proyecto.movil.view.componentes.BotonAventura
 import com.proyecto.movil.view.componentes.EstiloBoton
+import com.proyecto.movil.view.componentes.Koala
 import com.proyecto.movil.viewmodel.LecturaViewModel
 
 
@@ -88,26 +85,30 @@ fun ContenidoLectura(
         Modifier
             .fillMaxSize()
             .background(ColoresAventura.Cielo)
-            .padding(24.dp),
+            .padding(horizontal = 20.dp, vertical = 16.dp),
         horizontalAlignment = Alignment.CenterHorizontally
     ) {
-        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-            TextButton(onClick = onVolver, modifier = Modifier.testTag("boton_volver_lectura")) {
-                Text("←  Volver", fontSize = 20.sp, color = ColoresAventura.TextoOscuro)
-            }
+        Row(Modifier.widthIn(max = 720.dp).fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+            BotonAventura(
+                "←  Volver", onVolver, Modifier.width(150.dp).testTag("boton_volver_lectura"),
+                estilo = EstiloBoton.Secundario
+            )
             Spacer(Modifier.weight(1f))
             // T-311: tamaño de letra (solo cuando hay texto que leer)
             if (estado is LecturaUiState.Exito) {
                 BotonTamano("A−", "Letra más pequeña", puedeAchicar, onAchicar, "boton_letra_menos")
-                Spacer(Modifier.width(12.dp))
+                Spacer(Modifier.width(10.dp))
                 BotonTamano("A+", "Letra más grande", puedeAgrandar, onAgrandar, "boton_letra_mas")
             }
         }
-        Spacer(Modifier.height(8.dp))
+        Spacer(Modifier.height(12.dp))
 
         when (estado) {
             is LecturaUiState.Cargando ->
-                CircularProgressIndicator(Modifier.padding(48.dp).size(64.dp).testTag("cargando_lectura"))
+                CircularProgressIndicator(
+                    color = ColoresAventura.Turquesa, trackColor = ColoresAventura.Linea, strokeWidth = 7.dp,
+                    modifier = Modifier.padding(48.dp).size(64.dp).testTag("cargando_lectura")
+                )
             is LecturaUiState.Exito -> TextoParaLeer(estado.lectura, tamanoLetra, { onPreguntas(estado.lectura) }) { onGrabar(estado.lectura) }
             is LecturaUiState.Error -> MensajeError(estado, onReintentar, onVolver)
         }
@@ -116,17 +117,15 @@ fun ContenidoLectura(
 
 @Composable
 private fun BotonTamano(texto: String, descripcion: String, habilitado: Boolean, onClick: () -> Unit, tag: String) {
-    OutlinedButton(
-        onClick = onClick,
-        enabled = habilitado,
-        modifier = Modifier
-            .size(width = 72.dp, height = 56.dp)
+    BotonAventura(
+        texto, onClick,
+        Modifier
+            .width(80.dp)
             .semantics { contentDescription = descripcion }
             .testTag(tag),
-        contentPadding = PaddingValues(0.dp)
-    ) {
-        Text(texto, fontSize = 22.sp, fontWeight = FontWeight.Bold, color = if (habilitado) ColoresAventura.TextoOscuro else ColoresAventura.Gris)
-    }
+        estilo = EstiloBoton.Secundario,
+        enabled = habilitado
+    )
 }
 
 // El texto ocupa el espacio libre y se desliza solo él; el botón de grabar queda fijo abajo
@@ -137,22 +136,30 @@ private fun ColumnScope.TextoParaLeer(lectura: LecturaNivel, tamanoLetra: Int, o
         Modifier.widthIn(max = 720.dp).fillMaxWidth().weight(1f),
         horizontalAlignment = Alignment.CenterHorizontally
     ) {
-        Text(
-            "Lee el texto en voz alta",
-            fontSize = 24.sp,
-            fontWeight = FontWeight.SemiBold,
-            color = ColoresAventura.TextoOscuro
-        )
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Koala(tamano = 64.dp, saludando = false, soloCara = true)
+            Spacer(Modifier.width(10.dp))
+            Text(
+                "Lee el texto en voz alta",
+                fontSize = 26.sp,
+                fontWeight = FontWeight.Black,
+                color = ColoresAventura.TurquesaTexto
+            )
+        }
         if (lectura.asignadaPorDocente) {
             Spacer(Modifier.height(12.dp))
             EtiquetaTareaProfesor(lectura.fechaLimiteCorta)
         }
         Spacer(Modifier.height(18.dp))
+        // Tarjeta blanca con borde y relieve abajo, como el resto de la app
         Box(
             Modifier
                 .fillMaxWidth()
                 .weight(1f)
                 .clip(RoundedCornerShape(28.dp))
+                .background(ColoresAventura.Linea)
+                .padding(start = 2.dp, end = 2.dp, top = 2.dp, bottom = 6.dp)
+                .clip(RoundedCornerShape(26.dp))
                 .background(Color.White)
         ) {
             Column(
@@ -168,7 +175,7 @@ private fun ColumnScope.TextoParaLeer(lectura: LecturaNivel, tamanoLetra: Int, o
                     lectura.titulo,
                     fontSize = tamanoTitulo.sp,
                     lineHeight = (tamanoTitulo * 1.3f).sp,
-                    fontWeight = FontWeight.Bold,
+                    fontWeight = FontWeight.Black,
                     color = ColoresAventura.Turquesa
                 )
                 Spacer(Modifier.height(18.dp))
@@ -182,17 +189,16 @@ private fun ColumnScope.TextoParaLeer(lectura: LecturaNivel, tamanoLetra: Int, o
             }
             AvisoSigueLeyendo(desplazamiento, Modifier.align(Alignment.BottomCenter))
         }
-        Spacer(Modifier.height(24.dp))
+        Spacer(Modifier.height(20.dp))
         // Botón grande: lo siguiente es grabar su lectura (US-11)
-        Button(
-            onClick = onGrabar,
-            colors = ButtonDefaults.buttonColors(containerColor = ColoresAventura.Naranja),
-            shape = RoundedCornerShape(36.dp),
-            modifier = Modifier.fillMaxWidth().height(72.dp).testTag("boton_grabar")
+        BotonAventura(
+            "Estoy listo, grabar", onGrabar,
+            Modifier.fillMaxWidth().testTag("boton_grabar"),
+            estilo = EstiloBoton.Alterno
         ) {
-            Icon(painterResource(R.drawable.ic_microfono), contentDescription = null, tint = Color.White, modifier = Modifier.size(32.dp))
+            Icon(painterResource(R.drawable.ic_microfono), contentDescription = null, tint = EstiloBoton.Alterno.texto, modifier = Modifier.size(32.dp))
             Spacer(Modifier.width(12.dp))
-            Text("Estoy listo, grabar", fontSize = 26.sp, fontWeight = FontWeight.Bold, color = Color.White)
+            Text("Estoy listo, grabar", fontSize = 24.sp, fontWeight = FontWeight.Black, color = EstiloBoton.Alterno.texto)
         }
         // Fragmento asignado por el docente: puede responder sus preguntas antes o después de leer
         if (lectura.origen == LecturaNivel.ORIGEN_FRAGMENTO && lectura.asignacionId != null) {
@@ -244,26 +250,28 @@ private fun AvisoSigueLeyendo(desplazamiento: ScrollState, modifier: Modifier = 
 
 @Composable
 private fun MensajeError(estado: LecturaUiState.Error, onReintentar: () -> Unit, onVolver: () -> Unit) {
-    Column(horizontalAlignment = Alignment.CenterHorizontally, modifier = Modifier.padding(top = 32.dp)) {
+    Column(
+        horizontalAlignment = Alignment.CenterHorizontally,
+        modifier = Modifier.widthIn(max = 520.dp).fillMaxWidth().padding(top = 32.dp)
+    ) {
+        Koala(tamano = 140.dp, saludando = false)
+        Spacer(Modifier.height(16.dp))
         Text(
             estado.mensaje,
             fontSize = 24.sp,
-            fontWeight = FontWeight.Bold,
+            fontWeight = FontWeight.Black,
             textAlign = TextAlign.Center,
             color = ColoresAventura.TextoOscuro,
             modifier = Modifier.testTag("error_lectura")
         )
         Spacer(Modifier.height(24.dp))
         if (estado.puedeReintentar) {
-            Button(
-                onClick = onReintentar,
-                colors = ButtonDefaults.buttonColors(containerColor = ColoresAventura.Naranja),
-                modifier = Modifier.height(56.dp).testTag("boton_reintentar_lectura")
-            ) { Text("Intentar de nuevo", fontSize = 20.sp, color = Color.White) }
+            BotonAventura(
+                "Intentar de nuevo", onReintentar,
+                Modifier.fillMaxWidth().testTag("boton_reintentar_lectura"), estilo = EstiloBoton.Alterno
+            )
         } else {
-            OutlinedButton(onClick = onVolver, modifier = Modifier.height(56.dp)) {
-                Text("Volver", fontSize = 20.sp, color = ColoresAventura.TextoOscuro)
-            }
+            BotonAventura("Volver", onVolver, Modifier.fillMaxWidth(), estilo = EstiloBoton.Secundario)
         }
     }
 }

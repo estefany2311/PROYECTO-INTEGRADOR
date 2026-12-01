@@ -10,6 +10,7 @@ import androidx.navigation.compose.composable
 import androidx.navigation.compose.rememberNavController
 import androidx.navigation.navArgument
 import com.proyecto.movil.Dependencias
+import com.proyecto.movil.model.Ejercicio
 import com.proyecto.movil.model.TipoReto
 import com.proyecto.movil.model.local.IAlmacenSesion
 import com.proyecto.movil.view.PantallaCodigoAula
@@ -18,6 +19,7 @@ import com.proyecto.movil.view.PantallaDetalleNivel
 import com.proyecto.movil.view.PantallaEditor
 import com.proyecto.movil.view.PantallaEspera
 import com.proyecto.movil.view.PantallaGrabacion
+import com.proyecto.movil.view.PantallaLeccion
 import com.proyecto.movil.view.PantallaLectura
 import com.proyecto.movil.view.PantallaMapa
 import com.proyecto.movil.view.PantallaPerfiles
@@ -89,7 +91,8 @@ fun NavegacionApp(almacen: IAlmacenSesion = Dependencias.almacenSesion) {
                 onVolver = { nav.popBackStack() },
                 onComenzar = { detalle ->
                     when (detalle.reto) {
-                        TipoReto.LECTURA, TipoReto.ORALIDAD -> nav.navigate(Rutas.lectura(detalle.id))
+                        // Primero la lección de calentamiento; si no hay ejercicios pasa sola a la lectura
+                        TipoReto.LECTURA, TipoReto.ORALIDAD -> nav.navigate(Rutas.leccionAntes(detalle.id))
                         TipoReto.ESCRITURA -> nav.navigate(Rutas.consigna(detalle.id))
                         TipoReto.DESCONOCIDO -> Unit
                     }
@@ -110,9 +113,34 @@ fun NavegacionApp(almacen: IAlmacenSesion = Dependencias.almacenSesion) {
             PantallaGrabacion(
                 nivelId = entrada.nivelId(),
                 onVolver = { nav.popBackStack() },
-                // T-418: al enviar pasa a la espera; "atrás" ya no regresa a la grabación
+                // T-418: al enviar pasa a las preguntas de comprensión y luego a la espera (la IA trabaja
+                // mientras tanto); "atrás" ya no regresa a la grabación
                 onEnviada = { evidenciaId ->
-                    nav.navigate(Rutas.espera(evidenciaId)) { popUpTo(Rutas.GRABAR) { inclusive = true } }
+                    nav.navigate(Rutas.leccionDespues(entrada.nivelId(), evidenciaId)) {
+                        popUpTo(Rutas.GRABAR) { inclusive = true }
+                    }
+                }
+            )
+        }
+        // Lección interactiva: "antes" lleva a la lectura y "despues" al resultado de la grabación.
+        // No cambia las estrellas: esas salen de la IA
+        composable(
+            Rutas.LECCION,
+            arguments = listOf(
+                navArgument(Rutas.ARG_NIVEL) { type = NavType.IntType },
+                navArgument(Rutas.ARG_MOMENTO) { defaultValue = Ejercicio.ANTES },
+                navArgument(Rutas.ARG_EVIDENCIA) { type = NavType.LongType; defaultValue = 0L }
+            )
+        ) { entrada ->
+            val nivelId = entrada.nivelId()
+            val momento = entrada.arguments?.getString(Rutas.ARG_MOMENTO) ?: Ejercicio.ANTES
+            val evidenciaId = entrada.arguments?.getLong(Rutas.ARG_EVIDENCIA) ?: 0L
+            PantallaLeccion(
+                nivelId = nivelId,
+                momento = momento,
+                onTerminar = {
+                    val destino = if (momento == Ejercicio.DESPUES) Rutas.espera(evidenciaId) else Rutas.lectura(nivelId)
+                    nav.navigate(destino) { popUpTo(Rutas.LECCION) { inclusive = true } }
                 }
             )
         }

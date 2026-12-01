@@ -5,6 +5,7 @@ import com.proyecto.movil.model.CompletarNivelRequest
 import com.proyecto.movil.model.EstadoEvidencia
 import com.proyecto.movil.model.ResultadoEvaluacion
 import com.proyecto.movil.model.ConsignaNivel
+import com.proyecto.movil.model.EjerciciosNivel
 import com.proyecto.movil.model.EnviarTextoRequest
 import com.proyecto.movil.model.InicioSesionRequest
 import com.proyecto.movil.model.LecturaNivel
@@ -48,6 +49,10 @@ interface ApiService {
     // T-219: el texto que el niño lee en el nivel (T-218). Response<> para leer el 403 y el 404
     @GET("api/estudiante/niveles/{nivelId}/lectura")
     suspend fun obtenerLectura(@Path("nivelId") nivelId: Int): Response<LecturaNivel>
+
+    // Lección del nivel: ejercicios antes y después de leer, del mismo texto que /lectura
+    @GET("api/estudiante/niveles/{nivelId}/ejercicios")
+    suspend fun obtenerEjercicios(@Path("nivelId") nivelId: Int): Response<EjerciciosNivel>
 
     // T-321: la consigna de un nivel de escritura (T-320). Response<> para leer el 403 y el 404
     @GET("api/estudiante/niveles/{nivelId}/consigna")

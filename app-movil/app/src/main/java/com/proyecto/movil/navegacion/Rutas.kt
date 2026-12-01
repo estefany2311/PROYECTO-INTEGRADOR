@@ -12,6 +12,7 @@ object Rutas {
     const val ARG_NIVEL = "nivelId"
     const val ARG_EVIDENCIA = "evidenciaId"
     const val ARG_ASIGNACION = "asignacionId"
+    const val ARG_MOMENTO = "momento"
 
     const val CODIGO_AULA = "codigoAula"
     const val PERFILES = "perfiles/{$ARG_CODIGO_AULA}"
@@ -24,6 +25,8 @@ object Rutas {
     const val ESCRIBIR = "escribir/{$ARG_NIVEL}"
     const val ESPERA = "espera/{$ARG_EVIDENCIA}"
     const val PREGUNTAS = "preguntas/{$ARG_ASIGNACION}?$ARG_NIVEL={$ARG_NIVEL}"
+    // Lección: "antes" de leer (luego la lectura) o "despues" de grabar (luego el resultado de esa evidencia)
+    const val LECCION = "leccion/{$ARG_NIVEL}?$ARG_MOMENTO={$ARG_MOMENTO}&$ARG_EVIDENCIA={$ARG_EVIDENCIA}"
 
     // Uri.encode: los nombres pueden tener tildes o espacios y el avatar es una URL con ? y &
     fun perfiles(codigoAula: String) = "perfiles/${Uri.encode(codigoAula)}"
@@ -36,4 +39,6 @@ object Rutas {
     fun escribir(nivelId: Int) = "escribir/$nivelId"
     fun espera(evidenciaId: Long) = "espera/$evidenciaId"
     fun preguntas(asignacionId: Long, nivelId: Int) = "preguntas/$asignacionId?$ARG_NIVEL=$nivelId"
+    fun leccionAntes(nivelId: Int) = "leccion/$nivelId?$ARG_MOMENTO=antes&$ARG_EVIDENCIA=0"
+    fun leccionDespues(nivelId: Int, evidenciaId: Long) = "leccion/$nivelId?$ARG_MOMENTO=despues&$ARG_EVIDENCIA=$evidenciaId"
 }
