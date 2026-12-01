@@ -35,6 +35,10 @@ object Dependencias {
     lateinit var colaEnvios: IColaEnvios
         private set
 
+    // Audios de las respuestas a las preguntas, hasta enviarlos
+    lateinit var carpetaRespuestas: java.io.File
+        private set
+
     // T-430: la voz del teléfono que dice las palabras por mejorar
     lateinit var pronunciador: IPronunciador
         private set
@@ -50,6 +54,7 @@ object Dependencias {
         monitorRed = MonitorRed(context.applicationContext)
         colaEnvios = ColaEnviosWorkManager(context.applicationContext)
         pronunciador = PronunciadorTts(context.applicationContext)
+        carpetaRespuestas = java.io.File(context.filesDir, "respuestas").apply { mkdirs() }
         // T-314 grababa en la caché; esa carpeta ya no se usa
         java.io.File(context.cacheDir, "grabaciones").deleteRecursively()
         // Cada petición a la API lleva el token guardado (si hay sesión)

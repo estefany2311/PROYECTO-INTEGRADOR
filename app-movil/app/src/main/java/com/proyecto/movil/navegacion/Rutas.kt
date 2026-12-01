@@ -11,6 +11,7 @@ object Rutas {
     const val ARG_AVATAR = "avatar"
     const val ARG_NIVEL = "nivelId"
     const val ARG_EVIDENCIA = "evidenciaId"
+    const val ARG_ASIGNACION = "asignacionId"
 
     const val CODIGO_AULA = "codigoAula"
     const val PERFILES = "perfiles/{$ARG_CODIGO_AULA}"
@@ -22,6 +23,7 @@ object Rutas {
     const val CONSIGNA = "consigna/{$ARG_NIVEL}"
     const val ESCRIBIR = "escribir/{$ARG_NIVEL}"
     const val ESPERA = "espera/{$ARG_EVIDENCIA}"
+    const val PREGUNTAS = "preguntas/{$ARG_ASIGNACION}?$ARG_NIVEL={$ARG_NIVEL}"
 
     // Uri.encode: los nombres pueden tener tildes o espacios y el avatar es una URL con ? y &
     fun perfiles(codigoAula: String) = "perfiles/${Uri.encode(codigoAula)}"
@@ -33,4 +35,5 @@ object Rutas {
     fun consigna(nivelId: Int) = "consigna/$nivelId"
     fun escribir(nivelId: Int) = "escribir/$nivelId"
     fun espera(evidenciaId: Long) = "espera/$evidenciaId"
+    fun preguntas(asignacionId: Long, nivelId: Int) = "preguntas/$asignacionId?$ARG_NIVEL=$nivelId"
 }

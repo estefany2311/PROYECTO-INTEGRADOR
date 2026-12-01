@@ -22,6 +22,7 @@ import com.proyecto.movil.view.PantallaLectura
 import com.proyecto.movil.view.PantallaMapa
 import com.proyecto.movil.view.PantallaPerfiles
 import com.proyecto.movil.view.PantallaPin
+import com.proyecto.movil.view.PantallaPreguntas
 
 private val ARGUMENTO_NIVEL = listOf(navArgument(Rutas.ARG_NIVEL) { type = NavType.IntType })
 
@@ -99,7 +100,10 @@ fun NavegacionApp(almacen: IAlmacenSesion = Dependencias.almacenSesion) {
             PantallaLectura(
                 nivelId = entrada.nivelId(),
                 onVolver = { nav.popBackStack() },
-                onGrabar = { lectura -> nav.navigate(Rutas.grabar(lectura.nivelId)) }
+                onGrabar = { lectura -> nav.navigate(Rutas.grabar(lectura.nivelId)) },
+                onPreguntas = { lectura ->
+                    lectura.asignacionId?.let { nav.navigate(Rutas.preguntas(it, lectura.nivelId)) }
+                }
             )
         }
         composable(Rutas.GRABAR, arguments = ARGUMENTO_NIVEL) { entrada ->
@@ -124,7 +128,22 @@ fun NavegacionApp(almacen: IAlmacenSesion = Dependencias.almacenSesion) {
                     if (!nav.popBackStack(Rutas.LECTURA, inclusive = false)) {
                         nav.navigate(Rutas.lectura(nivelId)) { popUpTo(Rutas.MAPA) }
                     }
-                }
+                },
+                onResponderPreguntas = { asignacionId, nivelId -> nav.navigate(Rutas.preguntas(asignacionId, nivelId)) }
+            )
+        }
+        // Preguntas del fragmento que asignó el docente (backend de Noemí)
+        composable(
+            Rutas.PREGUNTAS,
+            arguments = listOf(
+                navArgument(Rutas.ARG_ASIGNACION) { type = NavType.LongType },
+                navArgument(Rutas.ARG_NIVEL) { type = NavType.IntType; defaultValue = 0 }
+            )
+        ) { entrada ->
+            PantallaPreguntas(
+                asignacionId = entrada.arguments?.getLong(Rutas.ARG_ASIGNACION) ?: 0L,
+                nivelId = entrada.nivelId(),
+                onVolver = { nav.popBackStack() }
             )
         }
         composable(Rutas.CONSIGNA, arguments = ARGUMENTO_NIVEL) { entrada ->

@@ -37,6 +37,8 @@ import com.proyecto.movil.model.LecturaNivel
 import com.proyecto.movil.ui.theme.AppMovilTheme
 import com.proyecto.movil.ui.theme.ColoresAventura
 import com.proyecto.movil.viewmodel.LecturaUiState
+import com.proyecto.movil.view.componentes.BotonAventura
+import com.proyecto.movil.view.componentes.EstiloBoton
 import com.proyecto.movil.viewmodel.LecturaViewModel
 
 
@@ -45,6 +47,7 @@ fun PantallaLectura(
     nivelId: Int,
     onVolver: () -> Unit,
     onGrabar: (LecturaNivel) -> Unit,
+    onPreguntas: (LecturaNivel) -> Unit = {},
     viewModel: LecturaViewModel = viewModel()
 ) {
     val estado by viewModel.uiState.collectAsStateWithLifecycle()
@@ -57,6 +60,7 @@ fun PantallaLectura(
         onVolver = onVolver,
         onGrabar = onGrabar,
         onReintentar = viewModel::reintentar,
+        onPreguntas = onPreguntas,
         tamanoLetra = LecturaViewModel.TAMANOS_LETRA[indice],
         puedeAchicar = indice > 0,
         puedeAgrandar = indice < LecturaViewModel.TAMANOS_LETRA.lastIndex,
@@ -76,7 +80,8 @@ fun ContenidoLectura(
     puedeAchicar: Boolean = true,
     puedeAgrandar: Boolean = true,
     onAchicar: () -> Unit = {},
-    onAgrandar: () -> Unit = {}
+    onAgrandar: () -> Unit = {},
+    onPreguntas: (LecturaNivel) -> Unit = {}
 ) {
     Column(
         Modifier
@@ -102,7 +107,7 @@ fun ContenidoLectura(
         when (estado) {
             is LecturaUiState.Cargando ->
                 CircularProgressIndicator(Modifier.padding(48.dp).size(64.dp).testTag("cargando_lectura"))
-            is LecturaUiState.Exito -> TextoParaLeer(estado.lectura, tamanoLetra) { onGrabar(estado.lectura) }
+            is LecturaUiState.Exito -> TextoParaLeer(estado.lectura, tamanoLetra, { onPreguntas(estado.lectura) }) { onGrabar(estado.lectura) }
             is LecturaUiState.Error -> MensajeError(estado, onReintentar, onVolver)
         }
     }
@@ -125,7 +130,7 @@ private fun BotonTamano(texto: String, descripcion: String, habilitado: Boolean,
 
 // El texto ocupa el espacio libre y se desliza solo él; el botón de grabar queda fijo abajo
 @Composable
-private fun ColumnScope.TextoParaLeer(lectura: LecturaNivel, tamanoLetra: Int, onGrabar: () -> Unit) {
+private fun ColumnScope.TextoParaLeer(lectura: LecturaNivel, tamanoLetra: Int, onPreguntas: () -> Unit, onGrabar: () -> Unit) {
     val desplazamiento = rememberScrollState()
     Column(
         Modifier.widthIn(max = 720.dp).fillMaxWidth().weight(1f),
@@ -183,6 +188,14 @@ private fun ColumnScope.TextoParaLeer(lectura: LecturaNivel, tamanoLetra: Int, o
             Icon(painterResource(R.drawable.ic_microfono), contentDescription = null, tint = Color.White, modifier = Modifier.size(32.dp))
             Spacer(Modifier.width(12.dp))
             Text("Estoy listo, grabar", fontSize = 26.sp, fontWeight = FontWeight.Bold, color = Color.White)
+        }
+        // Fragmento asignado por el docente: puede responder sus preguntas antes o después de leer
+        if (lectura.origen == LecturaNivel.ORIGEN_FRAGMENTO && lectura.asignacionId != null) {
+            Spacer(Modifier.height(12.dp))
+            BotonAventura(
+                "Responder preguntas", onPreguntas,
+                Modifier.fillMaxWidth().testTag("boton_preguntas_lectura"), estilo = EstiloBoton.Secundario
+            )
         }
     }
 }
