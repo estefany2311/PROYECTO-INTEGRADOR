@@ -128,10 +128,13 @@ class LeccionPantallaTest {
         composeRule.onNodeWithTag("franja_correcto").assertIsDisplayed()
     }
 
-    // Después de los tres de antes viene "escucha y elige": el koala dice la palabra
+    // "Escucha y elige" (lo manda el backend en el ciclo III): el koala dice la palabra
+    private val escucha = Ejercicio(4, "antes", "escucha_elige", "Escucha y elige la palabra",
+        listOf("verde", "llama", "gris", "pelota"), "llama")
+
     @Test
     fun escuchaYEligeDiceLaPalabraYSeElige() {
-        mostrar("antes", formaPalabra, completa, ordena)
+        mostrar("antes", formaPalabra, completa, ordena, escucha)
 
         tocar("ficha_1"); tocar("ficha_0"); tocar("boton_comprobar"); tocar("boton_continuar")
         tocar("opcion_1"); tocar("boton_comprobar"); tocar("boton_continuar")

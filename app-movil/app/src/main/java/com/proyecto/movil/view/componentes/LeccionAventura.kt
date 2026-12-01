@@ -12,6 +12,8 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import kotlinx.coroutines.delay
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -48,8 +50,20 @@ fun LeccionAventura(
     onComprobar: () -> Unit,
     onContinuar: () -> Unit,
     onSaltar: () -> Unit,
-    onEscuchar: () -> Unit = {}
+    onEscuchar: () -> Unit = {},
+    onEscucharLento: () -> Unit = {},
+    onNoPuedoEscuchar: () -> Unit = {},
+    onElegirIzquierda: (Int) -> Unit = {},
+    onElegirDerecha: (Int) -> Unit = {},
+    onLimpiarFallo: () -> Unit = {}
 ) {
+    // En pares, el intento fallido parpadea en rojo un momento y se suelta
+    LaunchedEffect(estado.pares.fallo) {
+        if (estado.pares.fallo != null) {
+            delay(600)
+            onLimpiarFallo()
+        }
+    }
     Column(
         Modifier.fillMaxSize().background(ColoresAventura.Cielo),
         horizontalAlignment = Alignment.CenterHorizontally
@@ -72,12 +86,21 @@ fun LeccionAventura(
                         modifier = Modifier.testTag("titulo_ejercicio")
                     )
                     Spacer(Modifier.height(12.dp))
-                    KoalaConGlobo(ejercicio, estado.estado == EstadoRespuesta.CORRECTO, onEscuchar)
+                    KoalaConGlobo(ejercicio, estado.estado == EstadoRespuesta.CORRECTO, onEscuchar, onEscucharLento)
                     Spacer(Modifier.height(20.dp))
-                    if (ejercicio.esDeSecuencia) {
-                        Fichas(ejercicio, estado, onElegir, onQuitar)
-                    } else {
-                        Opciones(ejercicio, estado, onElegir)
+                    when {
+                        ejercicio.tipo == Ejercicio.PARES -> Pares(ejercicio, estado, onElegirIzquierda, onElegirDerecha)
+                        ejercicio.esDeSecuencia -> Fichas(ejercicio, estado, onElegir, onQuitar)
+                        else -> Opciones(ejercicio, estado, onElegir)
+                    }
+                    if (ejercicio.tipo == Ejercicio.DICTADO && estado.estado == EstadoRespuesta.RESPONDIENDO) {
+                        Spacer(Modifier.height(16.dp))
+                        TextButton(
+                            onClick = onNoPuedoEscuchar,
+                            modifier = Modifier.align(Alignment.CenterHorizontally).testTag("boton_no_puedo_escuchar")
+                        ) {
+                            Text("NO PUEDO ESCUCHAR AHORA", fontSize = 16.sp, fontWeight = FontWeight.Black, color = ColoresAventura.TextoSuave)
+                        }
                     }
                 }
             }
@@ -125,12 +148,36 @@ private fun titulo(e: Ejercicio) = when (e.tipo) {
     Ejercicio.ORDENA_ORACION -> "Ordena la oración"
     Ejercicio.COMPLETA -> "Completa la oración"
     Ejercicio.ESCUCHA_ELIGE -> "Escucha y elige la palabra"
+    Ejercicio.PARES -> "Selecciona los pares"
+    Ejercicio.ARMA_ORACION -> "Arma la oración"
+    Ejercicio.DICTADO -> "Escucha y arma la oración"
+    Ejercicio.ELIGE_FORMA -> "Elige la forma correcta"
+    Ejercicio.CLASIFICA -> "Clasifica la palabra"
+    Ejercicio.CORRIGE -> "Corrige la oración"
     else -> "Lee y responde"
 }
 
-// El koala (feliz al acertar) y un globo con la pregunta, la oración con hueco o el botón para escuchar
+// Botón con el altavoz (normal) o con la tortuga escrita (lento)
 @Composable
-private fun KoalaConGlobo(e: Ejercicio, feliz: Boolean, onEscuchar: () -> Unit) {
+private fun BotonEscuchar(texto: String, descripcion: String, tag: String, onClick: () -> Unit) {
+    Row(
+        verticalAlignment = Alignment.CenterVertically,
+        modifier = Modifier
+            .clip(RoundedCornerShape(14.dp))
+            .clickable(role = Role.Button, onClick = onClick)
+            .semantics { contentDescription = descripcion }
+            .padding(6.dp)
+            .testTag(tag)
+    ) {
+        Icon(painterResource(R.drawable.ic_altavoz), contentDescription = null, tint = ColoresAventura.Azul, modifier = Modifier.size(36.dp))
+        Spacer(Modifier.width(8.dp))
+        Text(texto, fontSize = 18.sp, fontWeight = FontWeight.Bold, color = ColoresAventura.TextoOscuro)
+    }
+}
+
+// El koala (feliz al acertar) y un globo con la pregunta, la oración con hueco o los botones para escuchar
+@Composable
+private fun KoalaConGlobo(e: Ejercicio, feliz: Boolean, onEscuchar: () -> Unit, onEscucharLento: () -> Unit) {
     Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth()) {
         Koala(tamano = 96.dp, saludando = false, soloCara = true, feliz = feliz, modifier = Modifier.testTag(if (feliz) "koala_feliz" else "koala_leccion"))
         Spacer(Modifier.width(12.dp))
@@ -155,6 +202,11 @@ private fun KoalaConGlobo(e: Ejercicio, feliz: Boolean, onEscuchar: () -> Unit) 
                     Icon(painterResource(R.drawable.ic_altavoz), contentDescription = null, tint = ColoresAventura.Azul, modifier = Modifier.size(40.dp))
                     Spacer(Modifier.width(10.dp))
                     Text("Toca para escuchar", fontSize = 19.sp, fontWeight = FontWeight.Bold, color = ColoresAventura.TextoOscuro)
+                }
+                // Dictado: la oración no se muestra, solo se escucha (normal o lento)
+                Ejercicio.DICTADO -> Row(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
+                    BotonEscuchar("Escuchar", "Escuchar la oración", "boton_escuchar", onEscuchar)
+                    BotonEscuchar("Lento", "Escuchar la oración despacio", "boton_escuchar_lento", onEscucharLento)
                 }
                 Ejercicio.FORMA_PALABRA, Ejercicio.ORDENA_ORACION -> Text(
                     if (e.tipo == Ejercicio.FORMA_PALABRA) "Toca las sílabas en orden" else "Toca las palabras en orden",
@@ -184,6 +236,38 @@ private fun Opciones(e: Ejercicio, estado: LeccionUiState, onElegir: (Int) -> Un
                 else -> Triple(ColoresAventura.Tarjeta, ColoresAventura.Linea, ColoresAventura.TextoOscuro)
             }
             Ficha(opcion, fondo, borde, texto, Modifier.fillMaxWidth().testTag("opcion_$i"), habilitada = !respondido) { onElegir(i) }
+        }
+    }
+}
+
+// Selecciona los pares: dos columnas desordenadas; al unir una pareja queda en verde y se apaga
+@Composable
+private fun Pares(e: Ejercicio, estado: LeccionUiState, onIzquierda: (Int) -> Unit, onDerecha: (Int) -> Unit) {
+    val pares = e.pares
+    val p = estado.pares
+    val respondido = estado.estado != EstadoRespuesta.RESPONDIENDO
+    Row(horizontalArrangement = Arrangement.spacedBy(14.dp), modifier = Modifier.fillMaxWidth().testTag("pares")) {
+        listOf(true, false).forEach { esIzquierda ->
+            Column(verticalArrangement = Arrangement.spacedBy(12.dp), modifier = Modifier.weight(1f)) {
+                val orden = if (esIzquierda) p.izquierda else p.derecha
+                orden.forEachIndexed { lugar, par ->
+                    val texto = if (esIzquierda) pares[par].first else pares[par].second
+                    val hecho = par in p.hechos
+                    val elegida = (if (esIzquierda) p.elegidaIzquierda else p.elegidaDerecha) == par
+                    val fallida = p.fallo?.let { (if (esIzquierda) it.first else it.second) == par } == true
+                    val (fondo, borde, color) = when {
+                        hecho -> Triple(VerdeFranja, VerdeTexto, VerdeTexto.copy(alpha = 0.6f))
+                        fallida -> Triple(RojoFranja, RojoTexto, RojoTexto)
+                        elegida -> Triple(AzulSuave, ColoresAventura.Azul, ColoresAventura.AzulBorde)
+                        else -> Triple(ColoresAventura.Tarjeta, ColoresAventura.Linea, ColoresAventura.TextoOscuro)
+                    }
+                    Ficha(
+                        texto, fondo, borde, color,
+                        Modifier.fillMaxWidth().testTag(if (esIzquierda) "par_izq_$lugar" else "par_der_$lugar"),
+                        habilitada = !hecho && !respondido
+                    ) { if (esIzquierda) onIzquierda(par) else onDerecha(par) }
+                }
+            }
         }
     }
 }

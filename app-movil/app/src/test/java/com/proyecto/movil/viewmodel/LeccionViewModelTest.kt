@@ -64,19 +64,14 @@ class LeccionViewModelTest {
         assertEquals(listOf(1 to true), repo.pedidos)
     }
 
+    // Fase 2: los ejercicios ya llegan mezclados del backend; la app no agrega otros
     @Test
-    fun antesDeLeerSeAgregaEscuchaYElige() = runTest {
-        val (_, vm) = lecc(formaPalabra, completa, ordena)
+    fun antesDeLeerUsaLosQueMandaElBackendEnSuOrden() = runTest {
+        val (_, vm) = lecc(ordena, formaPalabra, completa)
         vm.cargar(1, "antes")
         advanceUntilIdle()
 
-        val s = vm.uiState.value
-        assertEquals(4, s.ejercicios.size)
-        val escucha = s.ejercicios.last()
-        assertEquals(Ejercicio.ESCUCHA_ELIGE, escucha.tipo)
-        assertEquals("llama", escucha.respuesta)
-        assertTrue(escucha.opciones!!.contains("llama"))
-        assertTrue(escucha.opciones!!.size in 3..4)
+        assertEquals(listOf(formaPalabra, completa, ordena), vm.uiState.value.ejercicios)
     }
 
     @Test
@@ -197,19 +192,160 @@ class LeccionViewModelTest {
         assertEquals(0, vm.uiState.value.aciertos)
     }
 
+    private val escucha = Ejercicio(4, "antes", "escucha_elige", "Escucha y elige la palabra", listOf("gato", "llama", "sol"), "llama")
+
     @Test
     fun escuchaYEligeDiceLaPalabraConElPronunciador() = runTest {
         val voz = PronunciadorFalso()
-        val (_, vm) = lecc(formaPalabra, completa, ordena, pronunciador = voz)
+        val (_, vm) = lecc(formaPalabra, escucha, pronunciador = voz)
         vm.cargar(1, "antes")
         advanceUntilIdle()
 
         vm.escuchar()                                  // en "forma la palabra" no dice nada
-        repeat(3) { vm.elegir(0); vm.elegir(1); vm.elegir(2); vm.comprobar(); vm.continuar() }
+        vm.elegir(1); vm.elegir(0); vm.comprobar(); vm.continuar()
         vm.escuchar()
+        vm.elegir(1); vm.comprobar()
 
-        assertEquals(Ejercicio.ESCUCHA_ELIGE, vm.uiState.value.actual?.tipo)
         assertEquals(listOf("llama"), voz.dichas)
+        assertEquals(EstadoRespuesta.CORRECTO, vm.uiState.value.estado)
+    }
+
+    // ---------- Fase 2: tipos nuevos ----------
+
+    private val paresRima = Ejercicio(1, "antes", "pares", "Une las palabras que riman",
+        listOf("gato=pato", "sol=col", "mesa=fresa"), "gato=pato|sol=col|mesa=fresa")
+    private val armaPlural = Ejercicio(2, "antes", "arma_oracion", "Escríbela en plural: El niño juega.",
+        listOf("Los", "niños", "juegan", "El", "juega"), "Los niños juegan")
+    private val dictado = Ejercicio(3, "antes", "dictado", "Mi perro come",
+        listOf("come", "Mi", "perro", "pera"), "Mi perro come")
+    private val eligeForma = Ejercicio(4, "antes", "elige_forma", "Elige la forma correcta: Ayer yo ____ (cantar).",
+        listOf("canto", "canté", "cantaré"), "canté")
+    private val clasifica = Ejercicio(5, "antes", "clasifica", "¿La palabra árbol es aguda, grave o esdrújula?",
+        listOf("aguda", "grave", "esdrújula"), "grave")
+    private val corrige = Ejercicio(6, "antes", "corrige", "¿Cuál oración está bien escrita?",
+        listOf("hoy hace calor.", "Hoy hace calor.", "Hoy hace calor"), "Hoy hace calor.")
+
+    private class VozConVelocidad : IPronunciador {
+        val dichas = mutableListOf<Pair<String, Boolean>>()
+        override fun decir(palabra: String) { dichas += palabra to false }
+        override fun decir(texto: String, lento: Boolean) { dichas += texto to lento }
+    }
+
+    @Test
+    fun losParesSeUnenYAlTerminarEstaCorrecto() = runTest {
+        val (_, vm) = lecc(paresRima)
+        vm.cargar(1, "antes")
+        advanceUntilIdle()
+        val inicio = vm.uiState.value.pares
+        assertEquals(setOf(0, 1, 2), inicio.izquierda.toSet())
+        assertEquals(setOf(0, 1, 2), inicio.derecha.toSet())
+        assertFalse(vm.uiState.value.puedeComprobar)              // en pares no hay COMPROBAR
+
+        vm.elegirIzquierda(0); vm.elegirDerecha(1)                // gato con col: no es pareja
+        assertEquals(0 to 1, vm.uiState.value.pares.fallo)
+        assertTrue(vm.uiState.value.pares.hechos.isEmpty())
+        vm.limpiarFallo()
+        assertNull(vm.uiState.value.pares.fallo)
+
+        vm.elegirDerecha(0); vm.elegirIzquierda(0)                // en cualquier orden
+        vm.elegirIzquierda(1); vm.elegirDerecha(1)
+        assertEquals(EstadoRespuesta.RESPONDIENDO, vm.uiState.value.estado)
+        vm.elegirIzquierda(2); vm.elegirDerecha(2)
+
+        val s = vm.uiState.value
+        assertEquals(setOf(0, 1, 2), s.pares.hechos)
+        assertEquals(EstadoRespuesta.CORRECTO, s.estado)
+        assertEquals(1, s.aciertos)
+    }
+
+    @Test
+    fun armaLaOracionConDistractoresNoObligaAUsarTodasLasFichas() = runTest {
+        val (_, vm) = lecc(armaPlural)
+        vm.cargar(1, "antes")
+        advanceUntilIdle()
+
+        vm.elegir(0); vm.elegir(1)
+        assertTrue(vm.uiState.value.puedeComprobar)
+        vm.elegir(2)
+        assertEquals("Los niños juegan", vm.uiState.value.respuestaDada)
+        vm.comprobar()
+
+        assertEquals(EstadoRespuesta.CORRECTO, vm.uiState.value.estado)
+    }
+
+    @Test
+    fun armaLaOracionConUnDistractorEsError() = runTest {
+        val (_, vm) = lecc(armaPlural)
+        vm.cargar(1, "antes")
+        advanceUntilIdle()
+
+        vm.elegir(0); vm.elegir(1); vm.elegir(4)                  // "Los niños juega"
+        vm.comprobar()
+
+        assertEquals(EstadoRespuesta.INCORRECTO, vm.uiState.value.estado)
+        assertEquals("Los niños juegan", vm.uiState.value.respuestaCorrecta)
+    }
+
+    @Test
+    fun elDictadoSeEscuchaNormalOLentoYSeArmaConFichas() = runTest {
+        val voz = VozConVelocidad()
+        val (_, vm) = lecc(dictado, pronunciador = voz)
+        vm.cargar(1, "antes")
+        advanceUntilIdle()
+
+        vm.escuchar()
+        vm.escuchar(lento = true)
+        assertEquals(listOf("Mi perro come" to false, "Mi perro come" to true), voz.dichas)
+
+        vm.elegir(1); vm.elegir(2); vm.elegir(0)
+        vm.comprobar()
+        assertEquals(EstadoRespuesta.CORRECTO, vm.uiState.value.estado)
+    }
+
+    @Test
+    fun noPuedoEscucharCambiaElDictadoPorUnoSinAudio() = runTest {
+        val voz = VozConVelocidad()
+        val (_, vm) = lecc(dictado, eligeForma, pronunciador = voz)
+        vm.cargar(1, "antes")
+        advanceUntilIdle()
+
+        vm.elegir(3)
+        vm.noPuedoEscuchar()
+
+        val s = vm.uiState.value
+        val cambiado = s.actual!!
+        assertEquals(Ejercicio.ORDENA_ORACION, cambiado.tipo)
+        assertEquals("Mi perro come", cambiado.respuesta)
+        assertEquals(listOf("Mi", "perro", "come").sorted(), cambiado.opciones!!.sorted())   // sin el distractor
+        assertTrue(s.seleccion.isEmpty())
+        assertEquals(2, s.ejercicios.size)
+        vm.escuchar()
+        assertTrue(voz.dichas.isEmpty())                          // ya no hay audio
+    }
+
+    @Test
+    fun eligeClasificaYCorrigeSeRespondenComoOpcionMultiple() = runTest {
+        val (_, vm) = lecc(eligeForma, clasifica, corrige)
+        vm.cargar(1, "antes")
+        advanceUntilIdle()
+
+        vm.elegir(1); vm.comprobar()                              // canté
+        assertEquals(EstadoRespuesta.CORRECTO, vm.uiState.value.estado)
+        vm.continuar(); vm.elegir(0); vm.comprobar()              // aguda: no
+        assertEquals(EstadoRespuesta.INCORRECTO, vm.uiState.value.estado)
+        vm.continuar(); vm.elegir(1); vm.comprobar()              // Hoy hace calor.
+        assertEquals(EstadoRespuesta.CORRECTO, vm.uiState.value.estado)
+        assertEquals(2, vm.uiState.value.aciertos)
+    }
+
+    @Test
+    fun unosParesMalFormadosNoSeMuestran() = runTest {
+        val roto = paresRima.copy(opciones = listOf("gato", "sol=col"))
+        val (_, vm) = lecc(roto, eligeForma)
+        vm.cargar(1, "antes")
+        advanceUntilIdle()
+
+        assertEquals(listOf(eligeForma), vm.uiState.value.ejercicios)
     }
 
     @Test
@@ -225,12 +361,4 @@ class LeccionViewModelTest {
         assertEquals(listOf(1), vm.uiState.value.seleccion)
     }
 
-    @Test
-    fun escuchaYEligeNecesitaPalabrasSuficientes() {
-        assertNull(LeccionViewModel.armarEscuchaElige(listOf(formaPalabra)))
-        assertEquals(
-            LeccionViewModel.armarEscuchaElige(listOf(formaPalabra, completa, ordena)),
-            LeccionViewModel.armarEscuchaElige(listOf(formaPalabra, completa, ordena))
-        )
-    }
 }

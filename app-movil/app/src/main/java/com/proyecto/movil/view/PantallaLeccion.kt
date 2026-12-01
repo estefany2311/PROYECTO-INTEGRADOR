@@ -26,10 +26,10 @@ fun PantallaLeccion(
 
     LaunchedEffect(nivelId, momento) { viewModel.cargar(nivelId, momento) }
     LaunchedEffect(estado.terminado) { if (estado.terminado) onTerminar() }
-    // En "escucha y elige" el koala dice la palabra apenas aparece
+    // En "escucha y elige" y en el dictado el koala habla apenas aparece el ejercicio
     val actual = estado.actual
     LaunchedEffect(estado.indice, actual?.tipo) {
-        if (actual?.tipo == Ejercicio.ESCUCHA_ELIGE) viewModel.escuchar()
+        if (actual?.tipo == Ejercicio.ESCUCHA_ELIGE || actual?.tipo == Ejercicio.DICTADO) viewModel.escuchar()
     }
 
     LeccionAventura(
@@ -39,7 +39,12 @@ fun PantallaLeccion(
         onComprobar = viewModel::comprobar,
         onContinuar = viewModel::continuar,
         onSaltar = viewModel::saltar,
-        onEscuchar = viewModel::escuchar
+        onEscuchar = { viewModel.escuchar() },
+        onEscucharLento = { viewModel.escuchar(lento = true) },
+        onNoPuedoEscuchar = viewModel::noPuedoEscuchar,
+        onElegirIzquierda = viewModel::elegirIzquierda,
+        onElegirDerecha = viewModel::elegirDerecha,
+        onLimpiarFallo = viewModel::limpiarFallo
     )
 }
 
