@@ -28,10 +28,9 @@ import java.util.stream.Stream;
  * Siempre se crea una tarea por alumno en {@code asignacion}, así que la fecha
  * límite, el seguimiento y la entrega funcionan igual que con las lecturas.
  *
- * <p>Reglas: el aula y el fragmento deben ser del docente; el fragmento debe
- * estar activo y, si es de lectura u oralidad, no pasar de
- * {@value FragmentoService#MAXIMO_PALABRAS} palabras. Solo se asigna a alumnos
- * activos, y quien ya lo tiene se omite.</p>
+ * <p>Reglas: el aula y el fragmento deben ser del docente y el fragmento debe
+ * estar activo. Solo se asigna a alumnos activos, y quien ya lo tiene se
+ * omite.</p>
  */
 @Service
 public class AsignacionFragmentoService {
@@ -63,7 +62,7 @@ public class AsignacionFragmentoService {
                 .filter(FragmentoDocente::isActivo)
                 .orElseThrow(() -> new ReglaNegocioException(
                         "El fragmento no existe", HttpStatus.NOT_FOUND));
-        FragmentoService.validarAsignable(fragmento.getTipoReto(), fragmento.getTexto());
+        FragmentoService.validarTipoReto(fragmento.getTipoReto());
 
         List<Asignacion> nuevas = new ArrayList<>();
         int yaLoTenian = 0;

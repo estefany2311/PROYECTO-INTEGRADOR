@@ -28,10 +28,7 @@ import java.util.stream.Collectors;
 @Service
 public class FragmentoService {
 
-    // acordado con el módulo estudiante: el audio dura como máximo 2 minutos
-    static final int MAXIMO_PALABRAS = 100;
-    private static final String ESCRITURA = "escritura";
-    private static final List<String> TIPOS_RETO = List.of("lectura", ESCRITURA, "oralidad");
+    private static final List<String> TIPOS_RETO = List.of("lectura", "escritura", "oralidad");
 
     private final FragmentoDocenteRepository fragmentoRepository;
     private final LibroRepository libroRepository;
@@ -51,7 +48,7 @@ public class FragmentoService {
     @Transactional
     public FragmentoResponse guardar(Long docenteId, FragmentoRequest req) {
         BibliotecaService.validarRango(req.paginaDesde(), req.paginaHasta());
-        validarAsignable(req.tipoReto(), req.texto());
+        validarTipoReto(req.tipoReto());
 
         LibroResponse libro = libroRepository.listar(null).stream()
                 .filter(l -> l.id().equals(req.libroId()))
@@ -112,20 +109,11 @@ public class FragmentoService {
         }
     }
 
-    // tipos de reto válidos; el máximo de palabras es solo para los que se graban
-    static void validarAsignable(String tipoReto, String texto) {
+    // no hay máximo de palabras: el portal solo recomienda según el grado
+    static void validarTipoReto(String tipoReto) {
         if (!TIPOS_RETO.contains(tipoReto)) {
             throw new ReglaNegocioException(
                     "El tipo de reto debe ser lectura, escritura u oralidad", HttpStatus.BAD_REQUEST);
-        }
-        if (ESCRITURA.equals(tipoReto)) {
-            return; // el alumno escribe: no hay grabación que limitar
-        }
-        int palabras = FormulaEscritura.contarPalabras(texto);
-        if (palabras > MAXIMO_PALABRAS) {
-            throw new ReglaNegocioException(
-                    "El texto tiene " + palabras + " palabras: el máximo es " + MAXIMO_PALABRAS,
-                    HttpStatus.BAD_REQUEST);
         }
     }
 

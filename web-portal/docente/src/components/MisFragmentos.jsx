@@ -1,7 +1,6 @@
 import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
 import { eliminarFragmento, listarFragmentos } from "../api";
-import { MAXIMO_PALABRAS, pasaDelMaximo } from "../palabras";
 import AsignarFragmento from "./AsignarFragmento";
 
 // Catálogo: los fragmentos que este docente guardó desde la Biblioteca.
@@ -103,24 +102,18 @@ export default function MisFragmentos() {
                 </details>
 
                 <div className="mt-auto d-flex flex-wrap gap-2">
-                  {pasaDelMaximo(f.tipoReto, f.texto) ? (
-                    <span className="small text-danger w-100">
-                      Pasa de {MAXIMO_PALABRAS} palabras: no se puede asignar.
-                    </span>
-                  ) : (
-                    <button
-                      type="button"
-                      className="btn btn-sm btn-primary rounded-pill"
-                      aria-label={`Asignar ${f.titulo}`}
-                      onClick={() => {
-                        setMensaje(null);
-                        setAsignando(f);
-                      }}
-                    >
-                      <i className="bi bi-send me-1" aria-hidden="true" />
-                      Asignar
-                    </button>
-                  )}
+                  <button
+                    type="button"
+                    className="btn btn-sm btn-primary rounded-pill"
+                    aria-label={`Asignar ${f.titulo}`}
+                    onClick={() => {
+                      setMensaje(null);
+                      setAsignando(f);
+                    }}
+                  >
+                    <i className="bi bi-send me-1" aria-hidden="true" />
+                    Asignar
+                  </button>
                   {porEliminar === f.id ? (
                     <div className="d-flex flex-wrap align-items-center gap-2">
                       <span className="small">¿Eliminarlo? Las tareas ya asignadas se conservan.</span>

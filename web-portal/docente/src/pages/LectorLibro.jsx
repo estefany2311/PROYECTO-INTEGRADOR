@@ -9,6 +9,7 @@ import EnviarAlCatalogo from "../components/EnviarAlCatalogo";
 export default function LectorLibro() {
   const { libroId } = useParams();
   const [titulo, setTitulo] = useState("");
+  const [grado, setGrado] = useState(null);
   const [url, setUrl] = useState(null);
   const [error, setError] = useState(null);
   const [recarga, setRecarga] = useState(0);
@@ -20,7 +21,10 @@ export default function LectorLibro() {
     listarLibros()
       .then((libros) => {
         const libro = (libros || []).find((l) => String(l.id) === String(libroId));
-        if (vigente && libro) setTitulo(libro.titulo);
+        if (vigente && libro) {
+          setTitulo(libro.titulo);
+          setGrado(libro.grado);
+        }
       })
       .catch(() => {});
     return () => {
@@ -85,7 +89,11 @@ export default function LectorLibro() {
 
       {/* va encima del visor para revisar el texto mirando el libro */}
       {enviando && (
-        <EnviarAlCatalogo libroId={libroId} onCerrar={() => setEnviando(false)} />
+        <EnviarAlCatalogo
+          libroId={libroId}
+          grado={grado}
+          onCerrar={() => setEnviando(false)}
+        />
       )}
 
       {error ? (

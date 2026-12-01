@@ -164,11 +164,12 @@ class AsignacionFragmentoServiceTest {
     }
 
     @Test
-    void unTextoDeMasDeCienPalabrasNoSeAsigna() {
-        dado(fragmento("sol ".repeat(101)));
+    void unTextoLargoTambienSeAsigna() {
+        dado(fragmento("sol ".repeat(450)));
+        when(estudianteRepository.findByIdAndAulaId(5L, 10L)).thenReturn(Optional.of(ana));
 
-        assertEquals(HttpStatus.BAD_REQUEST,
-                falla(15L, new AsignarFragmentoRequest(5L, null, null, null)));
+        assertEquals(1, service.asignar(15L, 10L, 30L,
+                new AsignarFragmentoRequest(5L, null, null, null)).asignados());
     }
 
     @Test

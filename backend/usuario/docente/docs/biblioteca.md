@@ -35,8 +35,10 @@ Responde `{fragmentoId, asignados, yaLoTenian}`. Siempre se crea una fila por
 alumno activo.
 
 - Tipos de reto: `lectura`, `escritura` y `oralidad`, para los grados 1 a 6.
-- Máximo **100 palabras** solo en `lectura` y `oralidad` (la app graba hasta 2
-  minutos). `escritura` no tiene ese tope (hasta 5000 caracteres).
+- Sin máximo de palabras (solo 5000 caracteres). En `lectura` y `oralidad` el
+  portal **recomienda** según el grado del libro, pensando en grabaciones de 5
+  minutos: 150, 200, 300, 350, 400 y 450 palabras (1.º a 6.º). La app del alumno
+  debe admitir esa duración.
 - Eliminar un fragmento ya asignado lo desactiva (`activo = false`).
 - El seguimiento (**Tareas**) y la entrega funcionan igual que con las lecturas.
 

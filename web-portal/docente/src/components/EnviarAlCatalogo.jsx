@@ -2,7 +2,7 @@ import { useRef, useState } from "react";
 import { Link } from "react-router-dom";
 import { guardarFragmento, obtenerTextoLibro } from "../api";
 import EditorPreguntas, { MAXIMO_PREGUNTAS } from "./EditorPreguntas";
-import { MAXIMO_PALABRAS, contarPalabras, pasaDelMaximo } from "../palabras";
+import { contarPalabras, palabrasRecomendadas, superaRecomendado } from "../palabras";
 
 // Biblioteca: del libro al catálogo en dos momentos: elegir las páginas y
 // revisar el texto antes de guardarlo.
@@ -28,7 +28,7 @@ const errorDePaginas = (desde, hasta) => {
   return null;
 };
 
-export default function EnviarAlCatalogo({ libroId, onCerrar }) {
+export default function EnviarAlCatalogo({ libroId, grado, onCerrar }) {
   const [desde, setDesde] = useState("");
   const [hasta, setHasta] = useState("");
   const [borrador, setBorrador] = useState(null); // { desde, hasta, aviso }
@@ -43,7 +43,7 @@ export default function EnviarAlCatalogo({ libroId, onCerrar }) {
   const siguienteClave = useRef(1);
 
   const palabras = contarPalabras(texto);
-  const demasiadoLargo = pasaDelMaximo(tipoReto, texto);
+  const esLargo = superaRecomendado(tipoReto, texto, grado);
   const seEscribe = tipoReto === "escritura";
 
   const nuevaPregunta = (enunciado) => {
@@ -123,10 +123,6 @@ export default function EnviarAlCatalogo({ libroId, onCerrar }) {
     }
     if (preguntas.some((p) => !p.enunciado.trim())) {
       setError("Hay una pregunta vacía: escríbela o quítala.");
-      return;
-    }
-    if (demasiadoLargo) {
-      setError(`El texto tiene ${palabras} palabras: el máximo es ${MAXIMO_PALABRAS}. Recórtalo.`);
       return;
     }
     setError(null);
@@ -235,12 +231,17 @@ export default function EnviarAlCatalogo({ libroId, onCerrar }) {
             value={texto}
             onChange={(ev) => setTexto(ev.target.value)}
           />
-          <div className={`form-text ${demasiadoLargo ? "text-danger fw-semibold" : ""}`}>
-            {seEscribe
-              ? `${palabras} ${palabras === 1 ? "palabra" : "palabras"}`
-              : `${palabras} de ${MAXIMO_PALABRAS} palabras`}
-            {demasiadoLargo ? ": recorta el texto para poder guardarlo" : ""}
+          <div className="form-text">
+            {palabras} {palabras === 1 ? "palabra" : "palabras"} · {texto.length}/{MAXIMO_TEXTO}{" "}
+            caracteres
           </div>
+          {esLargo && (
+            <div className="form-text text-warning-emphasis">
+              Es más de lo recomendado
+              {grado ? ` para ${grado}.º grado` : ""} ({palabrasRecomendadas(grado)} palabras):
+              puede que tu alumno no alcance a leerlo en una grabación. Puedes guardarlo igual.
+            </div>
+          )}
 
           <fieldset className="mt-3">
             <legend className="form-label fw-semibold fs-6 mb-1">

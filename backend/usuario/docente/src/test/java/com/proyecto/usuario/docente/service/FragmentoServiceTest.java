@@ -120,23 +120,9 @@ class FragmentoServiceTest {
     }
 
     @Test
-    void aceptaCienPalabrasPeroNoCientoUna() {
-        FragmentoService.validarAsignable("lectura", "sol ".repeat(100));
-
-        ReglaNegocioException error = assertThrows(ReglaNegocioException.class,
-                () -> FragmentoService.validarAsignable("oralidad", "sol ".repeat(101)));
-        assertEquals("El texto tiene 101 palabras: el máximo es 100", error.getMessage());
-    }
-
-    @Test
-    void escrituraNoTieneElMaximoDeLasGrabaciones() {
-        FragmentoService.validarAsignable("escritura", "sol ".repeat(150));
-    }
-
-    @Test
     void unTipoDeRetoDesconocidoSeRechaza() {
         assertThrows(ReglaNegocioException.class,
-                () -> FragmentoService.validarAsignable("dibujo", "El sol."));
+                () -> FragmentoService.validarTipoReto("dibujo"));
     }
 
     @Test
