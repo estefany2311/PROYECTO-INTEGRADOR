@@ -34,6 +34,7 @@ import com.proyecto.movil.view.componentes.RecorridoNiveles
 import com.proyecto.movil.viewmodel.MapaUiState
 import com.proyecto.movil.viewmodel.MapaViewModel
 import com.proyecto.movil.viewmodel.MensajesViewModel
+import com.proyecto.movil.viewmodel.RachaViewModel
 import kotlinx.coroutines.delay
 
 // Inicio después del PIN: barra con los contadores, la pestaña elegida y el menú inferior.
@@ -43,7 +44,8 @@ fun PantallaMapa(
     onSalir: (codigoAula: String?) -> Unit,
     onAbrirNivel: (nivelId: Int) -> Unit = {},
     viewModel: MapaViewModel = viewModel(),
-    mensajesViewModel: MensajesViewModel = viewModel()
+    mensajesViewModel: MensajesViewModel = viewModel(),
+    rachaViewModel: RachaViewModel = viewModel()
 ) {
     val sesion = viewModel.sesion
     val estado by viewModel.uiState.collectAsStateWithLifecycle()
@@ -55,7 +57,11 @@ fun PantallaMapa(
     var saliendo by remember { mutableStateOf(false) }
 
     // Se pide el mapa una vez al abrir la pantalla
-    LaunchedEffect(Unit) { viewModel.cargarMapa() }
+    LaunchedEffect(Unit) {
+        viewModel.cargarMapa()
+        rachaViewModel.cargar()   // al volver de un reto se pide otra vez: puede haber subido
+    }
+    val racha by rachaViewModel.racha.collectAsStateWithLifecycle()
 
     // Pestaña del menú inferior; rememberSaveable la mantiene al girar la tablet
     var pestana by rememberSaveable { mutableStateOf(Pestana.AVENTURA) }
@@ -75,11 +81,11 @@ fun PantallaMapa(
 
     Box(Modifier.fillMaxSize().background(ColoresAventura.Cielo)) {
         Column(Modifier.fillMaxSize()) {
-            // La racha llega con su endpoint; mientras tanto no se muestra
+            // La racha no se muestra hasta que llega del backend
             BarraAventura(
                 nombre = sesion?.nombre ?: "",
                 avatarUrl = sesion?.avatarUrl ?: "",
-                racha = null,
+                racha = racha?.dias,
                 estrellas = mapa?.estrellas ?: 0,
                 puntos = mapa?.puntos ?: 0
             )
@@ -98,7 +104,7 @@ fun PantallaMapa(
                 when (pestana) {
                     Pestana.AVENTURA -> contenidoMapa()
                     // Sin mapa (cargando o error) se muestra lo mismo que en Aventura: carga o reintentar
-                    Pestana.LOGROS -> if (mapa != null) ContenidoLogros(mapa, mensajes) else contenidoMapa()
+                    Pestana.LOGROS -> if (mapa != null) ContenidoLogros(mapa, mensajes, racha) else contenidoMapa()
                     // Perfil no depende del mapa: siempre se puede salir
                     Pestana.PERFIL -> ContenidoPerfilAlumno(
                         nombre = sesion?.nombre ?: "",

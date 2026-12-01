@@ -21,6 +21,7 @@ import androidx.compose.ui.unit.sp
 import com.proyecto.movil.R
 import com.proyecto.movil.model.MapaRespuesta
 import com.proyecto.movil.model.MensajeDocente
+import com.proyecto.movil.model.Racha
 import com.proyecto.movil.model.TipoReto
 import com.proyecto.movil.ui.theme.ColoresAventura
 import com.proyecto.movil.view.componentes.MensajesProfesor
@@ -36,7 +37,7 @@ fun avancePorReto(mapa: MapaRespuesta): List<AvanceReto> =
 
 // Pestaña "Mis logros": contadores y avance salen del mapa ya cargado; los mensajes del profesor, de su endpoint
 @Composable
-fun ContenidoLogros(mapa: MapaRespuesta, mensajes: List<MensajeDocente> = emptyList()) {
+fun ContenidoLogros(mapa: MapaRespuesta, mensajes: List<MensajeDocente> = emptyList(), racha: Racha? = null) {
     Column(
         Modifier
             .fillMaxSize()
@@ -45,6 +46,8 @@ fun ContenidoLogros(mapa: MapaRespuesta, mensajes: List<MensajeDocente> = emptyL
         verticalArrangement = Arrangement.spacedBy(14.dp)
     ) {
         Text("Mis logros", fontSize = 28.sp, fontWeight = FontWeight.Black, color = ColoresAventura.TextoOscuro)
+
+        racha?.let { TarjetaRacha(it) }
 
         Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
             Dato(R.drawable.ic_estrella_llena, mapa.estrellas, "estrellas", ColoresAventura.AmarilloSuave, ColoresAventura.Amarillo, Modifier.weight(1f).testTag("logro_estrellas"))
@@ -63,6 +66,45 @@ fun ContenidoLogros(mapa: MapaRespuesta, mensajes: List<MensajeDocente> = emptyL
             verticalArrangement = Arrangement.spacedBy(16.dp)
         ) {
             avancePorReto(mapa).filter { it.total > 0 }.forEach { BarraReto(it) }
+        }
+    }
+}
+
+// Racha: llama naranja con relieve y un mensaje para animarlo a no perderla
+@Composable
+private fun TarjetaRacha(racha: Racha) {
+    val mensaje = when {
+        racha.dias == 0 -> "Lee o escribe hoy para empezar tu racha"
+        racha.practicoHoy -> "¡Ya practicaste hoy! Vuelve mañana"
+        else -> "¡Practica hoy para no perderla!"
+    }
+    Box(
+        Modifier
+            .fillMaxWidth()
+            .clip(RoundedCornerShape(18.dp))
+            .background(ColoresAventura.NaranjaBorde)
+            .padding(bottom = 6.dp)
+            .testTag("logro_racha")
+    ) {
+        Row(
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(12.dp),
+            modifier = Modifier
+                .fillMaxWidth()
+                .clip(RoundedCornerShape(18.dp))
+                .background(ColoresAventura.Tarjeta)
+                .padding(14.dp)
+        ) {
+            Box(Modifier.size(52.dp).clip(RoundedCornerShape(16.dp)).background(Color(0xFFFFE8CC)), contentAlignment = Alignment.Center) {
+                Icon(painterResource(R.drawable.ic_racha), contentDescription = null, tint = Color.Unspecified, modifier = Modifier.size(32.dp))
+            }
+            Column {
+                Text(
+                    if (racha.dias == 1) "1 día seguido" else "${racha.dias} días seguidos",
+                    fontSize = 22.sp, fontWeight = FontWeight.Black, color = Color(0xFFC2410C)
+                )
+                Text(mensaje, fontSize = 14.sp, fontWeight = FontWeight.ExtraBold, color = ColoresAventura.TextoSuave)
+            }
         }
     }
 }
