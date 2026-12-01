@@ -26,6 +26,7 @@ import com.proyecto.movil.view.PantallaMapa
 import com.proyecto.movil.view.PantallaPerfiles
 import com.proyecto.movil.view.PantallaPin
 import com.proyecto.movil.view.PantallaPreguntas
+import com.proyecto.movil.view.PantallaPractica
 
 private val ARGUMENTO_NIVEL = listOf(navArgument(Rutas.ARG_NIVEL) { type = NavType.IntType })
 
@@ -81,6 +82,7 @@ fun NavegacionApp(almacen: IAlmacenSesion = Dependencias.almacenSesion) {
                 onAbrirNivel = { nivelId -> nav.navigate(Rutas.nivel(nivelId)) },
                 // Pestaña Tareas: una pendiente de lectura u oralidad abre su lectura; las demás
                 // (entregadas, vencidas, calificadas o de escritura) abren sus preguntas con la nota
+                onAbrirLeccion = { leccionId -> nav.navigate(Rutas.practica(leccionId)) },
                 onAbrirTarea = { tarea ->
                     if (tarea.esPendiente && !tarea.esDeEscritura) nav.navigate(Rutas.tarea(tarea.asignacionId))
                     else nav.navigate(Rutas.preguntas(tarea.asignacionId, 0))
@@ -114,6 +116,16 @@ fun NavegacionApp(almacen: IAlmacenSesion = Dependencias.almacenSesion) {
                 onPreguntas = { lectura ->
                     lectura.asignacionId?.let { nav.navigate(Rutas.preguntas(it, lectura.nivelId)) }
                 }
+            )
+        }
+        // Fase 3: lección de práctica; al terminar (o saltar) vuelve al mapa, que se actualiza
+        composable(
+            Rutas.PRACTICA,
+            arguments = listOf(navArgument(Rutas.ARG_LECCION) { type = NavType.LongType })
+        ) { entrada ->
+            PantallaPractica(
+                leccionId = entrada.arguments?.getLong(Rutas.ARG_LECCION) ?: 0L,
+                onSalir = { nav.popBackStack(Rutas.MAPA, inclusive = false) }
             )
         }
         // Lectura de una tarea pendiente desde la pestaña Tareas (sin calentamiento: es el texto del profesor)

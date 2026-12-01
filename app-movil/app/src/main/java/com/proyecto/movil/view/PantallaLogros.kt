@@ -20,6 +20,9 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.proyecto.movil.R
 import com.proyecto.movil.model.MapaRespuesta
+import com.proyecto.movil.model.Habilidad
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import com.proyecto.movil.model.MensajeDocente
 import com.proyecto.movil.model.Racha
 import com.proyecto.movil.model.TipoReto
@@ -37,7 +40,12 @@ fun avancePorReto(mapa: MapaRespuesta): List<AvanceReto> =
 
 // Pestaña "Mis logros": contadores y avance salen del mapa ya cargado; los mensajes del profesor, de su endpoint
 @Composable
-fun ContenidoLogros(mapa: MapaRespuesta, mensajes: List<MensajeDocente> = emptyList(), racha: Racha? = null) {
+fun ContenidoLogros(
+    mapa: MapaRespuesta,
+    mensajes: List<MensajeDocente> = emptyList(),
+    racha: Racha? = null,
+    habilidades: List<Habilidad> = emptyList()
+) {
     Column(
         Modifier
             .fillMaxSize()
@@ -55,6 +63,22 @@ fun ContenidoLogros(mapa: MapaRespuesta, mensajes: List<MensajeDocente> = emptyL
         }
 
         MensajesProfesor(mensajes)
+
+        // Fase 3: una barra por competencia de Comunicación (si no llegaron, no se muestra la sección)
+        if (habilidades.isNotEmpty()) {
+            Text("Mis habilidades", fontSize = 20.sp, fontWeight = FontWeight.Black, color = ColoresAventura.TextoOscuro)
+            Column(
+                Modifier
+                    .fillMaxWidth()
+                    .clip(RoundedCornerShape(20.dp))
+                    .background(ColoresAventura.Tarjeta)
+                    .padding(16.dp)
+                    .testTag("mis_habilidades"),
+                verticalArrangement = Arrangement.spacedBy(14.dp)
+            ) {
+                habilidades.forEach { BarraHabilidad(it) }
+            }
+        }
 
         Text("Niveles completados", fontSize = 20.sp, fontWeight = FontWeight.Black, color = ColoresAventura.TextoOscuro)
         Column(
@@ -129,6 +153,41 @@ private fun Dato(@DrawableRes icono: Int, valor: Int, nombre: String, fondo: Col
                 Text("$valor", fontSize = 24.sp, fontWeight = FontWeight.Black, color = ColoresAventura.TextoOscuro)
                 Text(nombre, fontSize = 13.sp, fontWeight = FontWeight.ExtraBold, color = ColoresAventura.TextoSuave)
             }
+        }
+    }
+}
+
+// Color de cada competencia
+private fun colorHabilidad(clave: String): Color = when (clave) {
+    "lectura" -> ColoresAventura.Turquesa
+    "comprension" -> ColoresAventura.Azul
+    "verbos" -> ColoresAventura.Naranja
+    "ortografia" -> Color(0xFFB57EDC)
+    "vocabulario" -> ColoresAventura.Amarillo
+    else -> Color(0xFFFF8FA3)
+}
+
+@Composable
+private fun BarraHabilidad(h: Habilidad) {
+    val porcentaje = h.porcentaje.coerceIn(0, 100)
+    val color = if (h.disponible) colorHabilidad(h.clave) else ColoresAventura.Gris
+    Column(
+        Modifier
+            .semantics(mergeDescendants = true) {
+                contentDescription = if (h.disponible) "${h.nombre}: $porcentaje por ciento" else "${h.nombre}: ${h.nota.orEmpty()}"
+            }
+            .testTag("habilidad_${h.clave}")
+    ) {
+        Row {
+            Text(h.nombre.orEmpty(), fontSize = 15.sp, fontWeight = FontWeight.Black, color = ColoresAventura.TextoOscuro, modifier = Modifier.weight(1f))
+            Text(
+                if (h.disponible) "$porcentaje %" else h.nota.orEmpty(),
+                fontSize = 15.sp, fontWeight = FontWeight.Black, color = ColoresAventura.TextoSuave
+            )
+        }
+        Spacer(Modifier.height(5.dp))
+        Box(Modifier.fillMaxWidth().height(12.dp).clip(RoundedCornerShape(6.dp)).background(ColoresAventura.Linea)) {
+            Box(Modifier.fillMaxWidth(porcentaje / 100f).fillMaxHeight().clip(RoundedCornerShape(6.dp)).background(color))
         }
     }
 }

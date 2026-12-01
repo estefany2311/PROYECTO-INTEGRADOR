@@ -36,6 +36,21 @@ public class BancoEjercicioRepository {
                 .list();
     }
 
+    // Los del ciclo de ciertos temas (para las lecciones de práctica de una unidad)
+    public List<Candidato> deTemas(int ciclo, Collection<String> temas) {
+        if (temas.isEmpty()) return List.of();
+        return jdbc.sql("""
+                        SELECT id, tipo, enunciado, opciones, respuesta FROM banco_ejercicio
+                        WHERE ciclo = :ciclo AND activo AND tema IN (:temas) ORDER BY id
+                        """)
+                .param("ciclo", ciclo)
+                .param("temas", temas)
+                .query((rs, n) -> new Candidato("banco:" + rs.getLong("id"), new Ejercicio(0, Ejercicio.ANTES,
+                        rs.getString("tipo"), rs.getString("enunciado"),
+                        Arrays.asList(rs.getString("opciones").split("\\|")), rs.getString("respuesta"))))
+                .list();
+    }
+
     public Optional<Integer> gradoDe(long estudianteId) {
         return jdbc.sql("SELECT grado_id FROM estudiante WHERE id = :e")
                 .param("e", estudianteId)

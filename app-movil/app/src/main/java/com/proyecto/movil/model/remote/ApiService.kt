@@ -17,6 +17,11 @@ import com.proyecto.movil.model.RespuestaOrtografia
 import com.proyecto.movil.model.ResultadoReto
 import com.proyecto.movil.model.SesionRespuesta
 import com.proyecto.movil.model.Tarea
+import com.proyecto.movil.model.Unidad
+import com.proyecto.movil.model.LeccionEjercicios
+import com.proyecto.movil.model.ResultadoLeccion
+import com.proyecto.movil.model.ResultadoLeccionRequest
+import com.proyecto.movil.model.Habilidad
 import com.proyecto.movil.model.TextoRecibido
 import com.proyecto.movil.model.VerificarTextoRequest
 import okhttp3.MultipartBody
@@ -50,6 +55,23 @@ interface ApiService {
     // T-219: el texto que el niño lee en el nivel (T-218). Response<> para leer el 403 y el 404
     @GET("api/estudiante/niveles/{nivelId}/lectura")
     suspend fun obtenerLectura(@Path("nivelId") nivelId: Int): Response<LecturaNivel>
+
+    // Fase 3: unidades de práctica con sus lecciones y estado
+    @GET("api/estudiante/unidades")
+    suspend fun obtenerUnidades(): Response<List<Unidad>>
+
+    @GET("api/estudiante/lecciones/{leccionId}/ejercicios")
+    suspend fun obtenerEjerciciosDeLeccion(@Path("leccionId") leccionId: Long): Response<LeccionEjercicios>
+
+    @POST("api/estudiante/lecciones/{leccionId}/resultado")
+    suspend fun enviarResultadoLeccion(
+        @Path("leccionId") leccionId: Long,
+        @Body request: ResultadoLeccionRequest
+    ): Response<ResultadoLeccion>
+
+    // "Mis habilidades" en Logros
+    @GET("api/estudiante/habilidades")
+    suspend fun obtenerHabilidades(): Response<List<Habilidad>>
 
     // Pestaña Tareas: todas las tareas del alumno del token, las más recientes primero
     @GET("api/estudiante/tareas")

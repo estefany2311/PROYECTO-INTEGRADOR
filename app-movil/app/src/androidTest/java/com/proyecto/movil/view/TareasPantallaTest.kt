@@ -136,6 +136,49 @@ class TareasPantallaTest {
         assertEquals(listOf(3), grabadas)
     }
 
+    // "Responder preguntas" solo si la tarea tiene preguntas (lo dice el backend docente)
+    private class PreguntasFalsas(private val cuantas: Int) : com.proyecto.movil.model.repository.IPreguntasRepository {
+        override suspend fun tarea(asignacionId: Long) = com.proyecto.movil.model.ResultadoPreguntas.Exito(
+            com.proyecto.movil.model.TareaPreguntas(asignacionId, "Caminando por el campo", "Luana", null, true, null,
+                List(cuantas) { com.proyecto.movil.model.PreguntaTarea(it + 1L, it + 1, "¿Pregunta ${it + 1}?", "texto", null, false, null) },
+                null, null))
+        override suspend fun responderTexto(asignacionId: Long, preguntaId: Long, texto: String) = tarea(asignacionId)
+        override suspend fun responderAudio(asignacionId: Long, preguntaId: Long, archivo: java.io.File) = tarea(asignacionId)
+        override suspend fun descargarAudio(asignacionId: Long, preguntaId: Long, destino: java.io.File) = false
+    }
+
+    private fun mostrarTareaConPreguntas(cuantas: Int) {
+        val texto = com.proyecto.movil.model.LecturaNivel(3, 4, "Caminando por el campo", "El campo estaba verde.", 1, null,
+            true, "fragmento", 11L, "2026-12-05")
+        regla.setContent {
+            AppMovilTheme(dynamicColor = false) {
+                PantallaLectura(
+                    nivelId = 0, asignacionId = 11L, onVolver = {}, onGrabar = {},
+                    viewModel = com.proyecto.movil.viewmodel.LecturaViewModel(
+                        LecturasDeTarea(com.proyecto.movil.model.ResultadoLectura.Exito(texto))),
+                    imagenesViewModel = com.proyecto.movil.viewmodel.ImagenesViewModel(SinImagenes()),
+                    resumenViewModel = com.proyecto.movil.viewmodel.ResumenPreguntasViewModel(PreguntasFalsas(cuantas))
+                )
+            }
+        }
+        regla.waitForIdle()
+    }
+
+    @Test
+    fun unaTareaSinPreguntasNoMuestraResponderPreguntas() {
+        mostrarTareaConPreguntas(0)
+
+        regla.onNodeWithTag("boton_grabar").assertIsDisplayed()
+        regla.onNodeWithTag("boton_preguntas_lectura").assertDoesNotExist()
+    }
+
+    @Test
+    fun unaTareaConPreguntasMuestraResponderPreguntas() {
+        mostrarTareaConPreguntas(2)
+
+        regla.onNodeWithTag("boton_preguntas_lectura").assertIsDisplayed()
+    }
+
     @Test
     fun unaTareaQueYaNoEstaPendienteDiceElMotivo() {
         regla.setContent {

@@ -43,6 +43,50 @@ public final class MezcladorEjercicios {
         return elegidos;
     }
 
+    // Lección de práctica: hasta delTema ejercicios del tema de la unidad (primero los no vistos) y el resto
+    // del repaso del ciclo, intercalados para que no vayan dos seguidos del mismo tipo
+    public static List<Candidato> leccion(List<Candidato> tema, List<Candidato> repaso, Set<String> vistos,
+                                          int cantidad, int delTema, Random azar) {
+        List<Candidato> delTemaMezclados = new ArrayList<>(tema);
+        Collections.shuffle(delTemaMezclados, azar);
+        delTemaMezclados.sort(Comparator.comparing(c -> vistos.contains(c.clave())));
+        List<Candidato> elegidos = new ArrayList<>();
+        Set<String> claves = new HashSet<>();
+        for (Candidato c : delTemaMezclados) {
+            if (elegidos.size() >= Math.min(delTema, cantidad)) break;
+            if (claves.add(c.clave())) elegidos.add(c);
+        }
+        Set<String> evitar = new HashSet<>(vistos);
+        evitar.addAll(claves);
+        List<Candidato> otros = repaso.stream().filter(c -> !claves.contains(c.clave())).toList();
+        elegidos.addAll(elegir(otros, evitar, cantidad - elegidos.size(), azar));
+        // Si el repaso no alcanzó, se completa con más del tema
+        for (Candidato c : delTemaMezclados) {
+            if (elegidos.size() >= cantidad) break;
+            if (claves.add(c.clave())) elegidos.add(c);
+        }
+        return intercalar(elegidos);
+    }
+
+    // Reordena para que no vayan dos seguidos del mismo tipo (si se puede), conservando el orden en lo posible
+    static List<Candidato> intercalar(List<Candidato> lista) {
+        List<Candidato> pendientes = new ArrayList<>(lista);
+        List<Candidato> resultado = new ArrayList<>();
+        while (!pendientes.isEmpty()) {
+            String anterior = resultado.isEmpty() ? null : tipoDe(resultado.get(resultado.size() - 1));
+            // Se prefiere el tipo que más queda, para no dejar varios iguales al final
+            Map<String, Long> cuantos = new HashMap<>();
+            pendientes.forEach(c -> cuantos.merge(tipoDe(c), 1L, Long::sum));
+            Candidato siguiente = pendientes.stream()
+                    .filter(c -> !tipoDe(c).equals(anterior))
+                    .max(Comparator.comparing((Candidato c) -> cuantos.get(tipoDe(c))))
+                    .orElse(pendientes.get(0));
+            pendientes.remove(siguiente);
+            resultado.add(siguiente);
+        }
+        return resultado;
+    }
+
     // Toma uno de cada tipo por vuelta, sin repetir el tipo del anterior
     private static void turnar(List<String> tipos, Map<String, Deque<Candidato>> grupos, List<Candidato> elegidos, int cantidad) {
         boolean agrego = true;

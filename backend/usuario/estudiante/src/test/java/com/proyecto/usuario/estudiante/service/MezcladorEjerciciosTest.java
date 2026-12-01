@@ -59,6 +59,27 @@ class MezcladorEjerciciosTest {
         assertFalse(MezcladorEjercicios.seguidosDelMismoTipo(elegidos));
     }
 
+    // Lección de práctica: tres del tema (aunque sean del mismo tipo) y repaso, sin dos seguidos iguales
+    @Test
+    void unaLeccionTraeTresDelTemaYRepasoIntercalados() {
+        List<Candidato> tema = new ArrayList<>();
+        for (int i = 0; i < 6; i++) tema.add(c("pares", 10 + i));
+        List<Candidato> elegidos = MezcladorEjercicios.leccion(tema, pool(), Set.of(), 5, 3, new Random(4));
+
+        assertEquals(5, elegidos.size());
+        assertEquals(3, elegidos.stream().filter(e -> e.clave().startsWith("pares:1")).count());
+        assertTrue(elegidos.stream().map(e -> e.ejercicio().tipo()).distinct().count() >= 3);
+        assertFalse(MezcladorEjercicios.seguidosDelMismoTipo(elegidos), elegidos.toString());
+    }
+
+    @Test
+    void enUnaLeccionLoNoVistoDelTemaVaPrimero() {
+        List<Candidato> tema = List.of(c("pares", 10), c("pares", 11), c("pares", 12), c("pares", 13));
+        List<Candidato> elegidos = MezcladorEjercicios.leccion(tema, pool(), Set.of("pares:10", "pares:11"), 5, 2, new Random(4));
+
+        assertTrue(elegidos.stream().noneMatch(e -> e.clave().equals("pares:10") || e.clave().equals("pares:11")));
+    }
+
     @Test
     void siLoNuevoEsDeUnSoloTipoCompletaConOtrosTiposYaVistos() {
         List<Candidato> lista = new ArrayList<>();

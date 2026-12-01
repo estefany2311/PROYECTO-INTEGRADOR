@@ -53,6 +53,8 @@ import com.proyecto.movil.R
 import com.proyecto.movil.model.EstadoNivel
 import com.proyecto.movil.model.MapaRespuesta
 import com.proyecto.movil.model.NivelMapa
+import com.proyecto.movil.model.LeccionMapa
+import com.proyecto.movil.model.Unidad
 import com.proyecto.movil.ui.theme.AppMovilTheme
 import com.proyecto.movil.ui.theme.ColoresAventura
 
@@ -92,7 +94,10 @@ fun RecorridoNiveles(
     mapa: MapaRespuesta,
     onNivelTocado: (NivelMapa) -> Unit = {},
     recienDesbloqueados: Set<Int> = emptySet(),
-    onAnimacionTerminada: () -> Unit = {}
+    onAnimacionTerminada: () -> Unit = {},
+    // Fase 3: secciones de práctica después de los niveles (vacío si no llegaron: el mapa queda como antes)
+    unidades: List<Unidad> = emptyList(),
+    onLeccionTocada: (LeccionMapa) -> Unit = {}
 ) {
     BoxWithConstraints(Modifier.fillMaxSize()) {
         val medidas = if (maxWidth >= ANCHO_TABLET) MedidasMapa.TABLET else MedidasMapa.TELEFONO
@@ -105,14 +110,24 @@ fun RecorridoNiveles(
         ) {
             TarjetaAvance(mapa.completados, mapa.totalNiveles, Modifier.widthIn(max = ANCHO_MAXIMO_MAPA).fillMaxWidth())
             Spacer(Modifier.height(12.dp))
+            if (unidades.isNotEmpty()) {
+                EncabezadoSeccion(1, TITULO_UNIDAD_1, Modifier.widthIn(max = ANCHO_MAXIMO_MAPA).fillMaxWidth())
+                Spacer(Modifier.height(4.dp))
+            }
             CaminoDeNiveles(
                 mapa.niveles.sortedBy { it.orden }, medidas, onNivelTocado, recienDesbloqueados, onAnimacionTerminada,
                 Modifier.widthIn(max = ANCHO_MAXIMO_CAMINO).fillMaxWidth()
             )
+            unidades.sortedBy { it.orden }.forEach { unidad ->
+                SeccionPractica(unidad, onLeccionTocada, ANCHO_MAXIMO_MAPA, ANCHO_MAXIMO_CAMINO)
+            }
             Spacer(Modifier.height(24.dp))
         }
     }
 }
+
+// La Unidad 1 son los niveles del mapa
+const val TITULO_UNIDAD_1 = "Leo y comprendo"
 
 // Tarjeta amarilla con relieve: cuánto lleva de la aventura (estrellas y puntos ya están en la barra de arriba)
 @Composable

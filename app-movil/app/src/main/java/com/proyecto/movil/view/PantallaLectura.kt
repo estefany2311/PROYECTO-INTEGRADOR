@@ -39,6 +39,7 @@ import com.proyecto.movil.view.componentes.EstiloBoton
 import com.proyecto.movil.view.componentes.Koala
 import com.proyecto.movil.viewmodel.LecturaViewModel
 import com.proyecto.movil.viewmodel.ImagenesViewModel
+import com.proyecto.movil.viewmodel.ResumenPreguntasViewModel
 import com.proyecto.movil.model.ImagenFragmento
 import com.proyecto.movil.view.componentes.ImagenesFragmento
 
@@ -52,11 +53,13 @@ fun PantallaLectura(
     // Pestaña Tareas: se carga el texto de esa tarea en vez del nivel
     asignacionId: Long? = null,
     viewModel: LecturaViewModel = viewModel(),
-    imagenesViewModel: ImagenesViewModel = viewModel()
+    imagenesViewModel: ImagenesViewModel = viewModel(),
+    resumenViewModel: ResumenPreguntasViewModel = viewModel()
 ) {
     val estado by viewModel.uiState.collectAsStateWithLifecycle()
     val indice by viewModel.indiceTamano.collectAsStateWithLifecycle()
     val imagenes by imagenesViewModel.imagenes.collectAsStateWithLifecycle()
+    val resumen by resumenViewModel.resumen.collectAsStateWithLifecycle()
 
     LaunchedEffect(nivelId, asignacionId) {
         if (asignacionId != null) viewModel.cargarTarea(asignacionId) else viewModel.cargar(nivelId)
@@ -65,7 +68,10 @@ fun PantallaLectura(
     val lectura = (estado as? LecturaUiState.Exito)?.lectura
     LaunchedEffect(lectura?.origen, lectura?.asignacionId) {
         if (lectura != null) {
-            imagenesViewModel.cargar(lectura.asignacionId.takeIf { lectura.origen == LecturaNivel.ORIGEN_FRAGMENTO })
+            val tarea = lectura.asignacionId.takeIf { lectura.origen == LecturaNivel.ORIGEN_FRAGMENTO }
+            imagenesViewModel.cargar(tarea)
+            // Para saber si la tarea tiene preguntas (si no tiene, no se muestra "Responder preguntas")
+            tarea?.let { resumenViewModel.cargar(it) }
         }
     }
 
@@ -80,7 +86,8 @@ fun PantallaLectura(
         puedeAgrandar = indice < LecturaViewModel.TAMANOS_LETRA.lastIndex,
         onAchicar = viewModel::achicarLetra,
         onAgrandar = viewModel::agrandarLetra,
-        imagenes = imagenes
+        imagenes = imagenes,
+        tienePreguntas = (resumen?.total ?: 0) > 0
     )
 }
 
@@ -97,7 +104,9 @@ fun ContenidoLectura(
     onAchicar: () -> Unit = {},
     onAgrandar: () -> Unit = {},
     onPreguntas: (LecturaNivel) -> Unit = {},
-    imagenes: List<ImagenFragmento> = emptyList()
+    imagenes: List<ImagenFragmento> = emptyList(),
+    // false: la tarea no tiene preguntas (o todavía no se sabe) y no se muestra "Responder preguntas"
+    tienePreguntas: Boolean = true
 ) {
     Column(
         Modifier
@@ -128,7 +137,7 @@ fun ContenidoLectura(
                     modifier = Modifier.padding(48.dp).size(64.dp).testTag("cargando_lectura")
                 )
             is LecturaUiState.Exito ->
-                TextoParaLeer(estado.lectura, tamanoLetra, imagenes, { onPreguntas(estado.lectura) }) { onGrabar(estado.lectura) }
+                TextoParaLeer(estado.lectura, tamanoLetra, imagenes, tienePreguntas, { onPreguntas(estado.lectura) }) { onGrabar(estado.lectura) }
             is LecturaUiState.Error -> MensajeError(estado, onReintentar, onVolver)
         }
     }
@@ -153,6 +162,7 @@ private fun ColumnScope.TextoParaLeer(
     lectura: LecturaNivel,
     tamanoLetra: Int,
     imagenes: List<ImagenFragmento>,
+    tienePreguntas: Boolean,
     onPreguntas: () -> Unit,
     onGrabar: () -> Unit
 ) {
@@ -231,7 +241,7 @@ private fun ColumnScope.TextoParaLeer(
             Text("Estoy listo, grabar", fontSize = 24.sp, fontWeight = FontWeight.Black, color = EstiloBoton.Alterno.texto)
         }
         // Fragmento asignado por el docente: puede responder sus preguntas antes o después de leer
-        if (lectura.origen == LecturaNivel.ORIGEN_FRAGMENTO && lectura.asignacionId != null) {
+        if (lectura.origen == LecturaNivel.ORIGEN_FRAGMENTO && lectura.asignacionId != null && tienePreguntas) {
             Spacer(Modifier.height(12.dp))
             BotonAventura(
                 "Responder preguntas", onPreguntas,

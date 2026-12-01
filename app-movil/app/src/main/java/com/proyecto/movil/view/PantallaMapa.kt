@@ -36,6 +36,9 @@ import com.proyecto.movil.viewmodel.MapaViewModel
 import com.proyecto.movil.viewmodel.MensajesViewModel
 import com.proyecto.movil.viewmodel.RachaViewModel
 import com.proyecto.movil.viewmodel.TareasViewModel
+import com.proyecto.movil.viewmodel.UnidadesViewModel
+import com.proyecto.movil.model.LeccionMapa
+import com.proyecto.movil.model.Unidad
 import com.proyecto.movil.model.Tarea
 import kotlinx.coroutines.delay
 
@@ -46,10 +49,12 @@ fun PantallaMapa(
     onSalir: (codigoAula: String?) -> Unit,
     onAbrirNivel: (nivelId: Int) -> Unit = {},
     onAbrirTarea: (Tarea) -> Unit = {},
+    onAbrirLeccion: (leccionId: Long) -> Unit = {},
     viewModel: MapaViewModel = viewModel(),
     mensajesViewModel: MensajesViewModel = viewModel(),
     rachaViewModel: RachaViewModel = viewModel(),
-    tareasViewModel: TareasViewModel = viewModel()
+    tareasViewModel: TareasViewModel = viewModel(),
+    unidadesViewModel: UnidadesViewModel = viewModel()
 ) {
     val sesion = viewModel.sesion
     val estado by viewModel.uiState.collectAsStateWithLifecycle()
@@ -65,7 +70,10 @@ fun PantallaMapa(
         viewModel.cargarMapa()
         rachaViewModel.cargar()   // al volver de un reto se pide otra vez: puede haber subido
         tareasViewModel.cargar()  // para el puntito rojo de Tareas; al volver de una tarea se actualiza
+        unidadesViewModel.cargar()  // secciones de práctica; al volver de una lección se abre la siguiente
     }
+    val unidades by unidadesViewModel.unidades.collectAsStateWithLifecycle()
+    val habilidades by unidadesViewModel.habilidades.collectAsStateWithLifecycle()
     val racha by rachaViewModel.racha.collectAsStateWithLifecycle()
     val tareas by tareasViewModel.uiState.collectAsStateWithLifecycle()
     val pendientes by tareasViewModel.pendientes.collectAsStateWithLifecycle()
@@ -76,7 +84,12 @@ fun PantallaMapa(
     val mensajes by mensajesViewModel.mensajes.collectAsStateWithLifecycle()
 
     // Cada vez que se abre Logros se piden los mensajes del profesor (puede haber escrito uno nuevo)
-    LaunchedEffect(pestana) { if (pestana == Pestana.LOGROS) mensajesViewModel.cargar() }
+    LaunchedEffect(pestana) {
+        if (pestana == Pestana.LOGROS) {
+            mensajesViewModel.cargar()
+            unidadesViewModel.cargarHabilidades()
+        }
+    }
     // Y al abrir Tareas se pide la lista otra vez (el profesor pudo asignar o calificar una)
     LaunchedEffect(pestana) { if (pestana == Pestana.TAREAS) tareasViewModel.cargar() }
 
@@ -107,13 +120,19 @@ fun PantallaMapa(
                         onAnimacionTerminada = viewModel::animacionDesbloqueoMostrada,
                         onNivelTocado = { nivel ->
                             if (nivel.disponible) onAbrirNivel(nivel.id) else viewModel.tocarNivel(nivel)
+                        },
+                        unidades = unidades,
+                        // Una lección abierta (o ya completada, para repetirla) se juega; una bloqueada avisa
+                        onLeccionTocada = { leccion ->
+                            if (leccion.bloqueada) viewModel.avisar(UnidadesViewModel.MENSAJE_LECCION_BLOQUEADA)
+                            else onAbrirLeccion(leccion.id)
                         }
                     )
                 }
                 when (pestana) {
                     Pestana.AVENTURA -> contenidoMapa()
                     // Sin mapa (cargando o error) se muestra lo mismo que en Aventura: carga o reintentar
-                    Pestana.LOGROS -> if (mapa != null) ContenidoLogros(mapa, mensajes, racha) else contenidoMapa()
+                    Pestana.LOGROS -> if (mapa != null) ContenidoLogros(mapa, mensajes, racha, habilidades) else contenidoMapa()
                     Pestana.TAREAS -> ContenidoTareas(
                         estado = tareas,
                         onAbrir = onAbrirTarea,
@@ -165,14 +184,18 @@ fun ContenidoMapa(
     estado: MapaUiState,
     onReintentar: () -> Unit,
     onNivelTocado: (NivelMapa) -> Unit = {},
-    onAnimacionTerminada: () -> Unit = {}
+    onAnimacionTerminada: () -> Unit = {},
+    unidades: List<Unidad> = emptyList(),
+    onLeccionTocada: (LeccionMapa) -> Unit = {}
 ) {
     when (estado) {
         is MapaUiState.Cargando -> Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
             CircularProgressIndicator(Modifier.size(64.dp).testTag("cargando_mapa"))
         }
         is MapaUiState.Error -> ErrorMapa(estado.mensaje, onReintentar)
-        is MapaUiState.Exito -> RecorridoNiveles(estado.mapa, onNivelTocado, estado.recienDesbloqueados, onAnimacionTerminada)
+        is MapaUiState.Exito -> RecorridoNiveles(
+            estado.mapa, onNivelTocado, estado.recienDesbloqueados, onAnimacionTerminada, unidades, onLeccionTocada
+        )
     }
 }
 

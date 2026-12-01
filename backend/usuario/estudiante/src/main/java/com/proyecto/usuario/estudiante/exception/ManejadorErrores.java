@@ -86,6 +86,18 @@ public class ManejadorErrores {
         return respuesta(HttpStatus.NOT_FOUND, e.getMessage());
     }
 
+    // Lecciones de práctica · 403: falta completar la anterior
+    @ExceptionHandler(LeccionBloqueadaException.class)
+    public ResponseEntity<Map<String, Object>> leccionBloqueada(LeccionBloqueadaException e) {
+        return respuesta(HttpStatus.FORBIDDEN, e.getMessage());
+    }
+
+    // Lecciones de práctica · 404: no existe o no es de su grado
+    @ExceptionHandler(LeccionNoEncontradaException.class)
+    public ResponseEntity<Map<String, Object>> leccionNoEncontrada(LeccionNoEncontradaException e) {
+        return respuesta(HttpStatus.NOT_FOUND, e.getMessage());
+    }
+
     // Tareas · 404: la tarea no existe o es de otro alumno
     @ExceptionHandler(TareaNoEncontradaException.class)
     public ResponseEntity<Map<String, Object>> tareaNoEncontrada(TareaNoEncontradaException e) {

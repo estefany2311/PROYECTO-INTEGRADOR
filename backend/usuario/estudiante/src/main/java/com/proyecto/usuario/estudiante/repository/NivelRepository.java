@@ -44,6 +44,20 @@ public class NivelRepository {
                 .list();
     }
 
+    // Completó todos los niveles activos del mapa (la Unidad 1): se abre la primera lección de práctica
+    public boolean mapaCompleto(long estudianteId) {
+        return Boolean.TRUE.equals(jdbc.sql("""
+                        SELECT NOT EXISTS (
+                            SELECT 1 FROM nivel n
+                            WHERE n.activo AND NOT EXISTS (
+                                SELECT 1 FROM progreso p
+                                WHERE p.nivel_id = n.id AND p.estudiante_id = :e AND p.estado = 'completado'))
+                        """)
+                .param("e", estudianteId)
+                .query(Boolean.class)
+                .single());
+    }
+
     // El nivel activo que va justo antes en el recorrido (vacío si es el primero)
     public Optional<Nivel> anterior(int orden) {
         return jdbc.sql("""

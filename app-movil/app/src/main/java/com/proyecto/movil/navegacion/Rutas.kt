@@ -25,6 +25,9 @@ object Rutas {
     // Lectura de una tarea pendiente abierta desde la pestaña Tareas
     const val TAREA = "tarea/{$ARG_ASIGNACION}"
     const val SIN_TAREA = -1L
+    // Fase 3: una lección de práctica de una unidad
+    const val ARG_LECCION = "leccionId"
+    const val PRACTICA = "practica/{$ARG_LECCION}"
     const val CONSIGNA = "consigna/{$ARG_NIVEL}"
     const val ESCRIBIR = "escribir/{$ARG_NIVEL}"
     const val ESPERA = "espera/{$ARG_EVIDENCIA}"
@@ -40,6 +43,7 @@ object Rutas {
     fun lectura(nivelId: Int) = "lectura/$nivelId"
     fun grabar(nivelId: Int, asignacionId: Long? = null) = "grabar/$nivelId?$ARG_ASIGNACION=${asignacionId ?: SIN_TAREA}"
     fun tarea(asignacionId: Long) = "tarea/$asignacionId"
+    fun practica(leccionId: Long) = "practica/$leccionId"
     fun consigna(nivelId: Int) = "consigna/$nivelId"
     fun escribir(nivelId: Int) = "escribir/$nivelId"
     fun espera(evidenciaId: Long) = "espera/$evidenciaId"

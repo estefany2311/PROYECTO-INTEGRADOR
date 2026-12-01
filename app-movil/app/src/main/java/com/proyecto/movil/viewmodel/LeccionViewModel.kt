@@ -36,7 +36,9 @@ data class LeccionUiState(
     val combo: Int = 0,
     val aciertos: Int = 0,
     val terminado: Boolean = false,
-    val pares: EstadoPares = EstadoPares()
+    val pares: EstadoPares = EstadoPares(),
+    // true si terminó con "Saltar" (en una práctica no se guarda resultado)
+    val saltada: Boolean = false
 ) {
     val actual: Ejercicio? get() = ejercicios.getOrNull(indice)
 
@@ -97,6 +99,21 @@ class LeccionViewModel(
             val r = repository.obtenerEjercicios(nivelId, usarGuardados = momento == Ejercicio.DESPUES)
             val todos = (r as? ResultadoEjercicios.Exito)?.datos?.ejercicios.orEmpty()
             val ejercicios = todos.filter { it.momento == momento && it.esValido }.sortedBy { it.orden }
+            _uiState.value = prepararPares(
+                LeccionUiState(cargando = false, ejercicios = ejercicios, terminado = ejercicios.isEmpty())
+            )
+        }
+    }
+
+    // Fase 3: lección de práctica de una unidad. Todos sus ejercicios son "antes"
+    fun cargarLeccion(leccionId: Long) {
+        if (cargado == leccionId.toInt() to "leccion") return
+        cargado = leccionId.toInt() to "leccion"
+        _uiState.value = LeccionUiState()
+        viewModelScope.launch {
+            val r = repository.obtenerEjerciciosDeLeccion(leccionId)
+            val ejercicios = (r as? ResultadoEjercicios.Exito)?.datos?.ejercicios.orEmpty()
+                .filter { it.esValido }.sortedBy { it.orden }
             _uiState.value = prepararPares(
                 LeccionUiState(cargando = false, ejercicios = ejercicios, terminado = ejercicios.isEmpty())
             )
@@ -185,7 +202,7 @@ class LeccionViewModel(
 
     // Saltar la lección entera: se sigue con la lectura (no cambia las estrellas)
     fun saltar() {
-        _uiState.value = _uiState.value.copy(terminado = true)
+        _uiState.value = _uiState.value.copy(terminado = true, saltada = true)
     }
 
     // El koala dice la palabra (escucha y elige) o la oración (dictado); lento = velocidad 0,6
