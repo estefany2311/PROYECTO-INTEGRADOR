@@ -5,6 +5,8 @@ import com.proyecto.usuario.estudiante.dto.NivelDetalleResponse;
 import com.proyecto.usuario.estudiante.event.AudioRecibido;
 import com.proyecto.usuario.estudiante.exception.AudioInvalidoException;
 import com.proyecto.usuario.estudiante.exception.LecturaNoEncontradaException;
+import com.proyecto.usuario.estudiante.exception.TareaCerradaException;
+import com.proyecto.usuario.estudiante.exception.TareaNoEncontradaException;
 import com.proyecto.usuario.estudiante.model.Lectura;
 import com.proyecto.usuario.estudiante.model.TextoParaLeer;
 import com.proyecto.usuario.estudiante.repository.EvidenciaRepository;
@@ -14,7 +16,9 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.time.Clock;
+import java.time.LocalDate;
 import java.time.LocalDateTime;
+import java.time.ZoneId;
 import java.util.Optional;
 
 // T-413/T-414/T-416 (US-13): recibe la grabación, la guarda, crea la evidencia y la manda a transcribir
@@ -51,7 +55,17 @@ public class AudioService {
     // origen: "lectura", "fragmento" o "base"; textoId es el id en esa tabla
     @Transactional
     public AudioRecibidoResponse recibir(long estudianteId, int nivelId, String origen, long textoId, byte[] audio) {
-        NivelDetalleResponse nivel = niveles.detalle(estudianteId, nivelId);   // 404 o 403 si no puede entrar
+        return recibir(estudianteId, nivelId, origen, textoId, audio, null);
+    }
+
+    // tareaId: la tarea abierta desde la pestaña Tareas (null desde el mapa). Con tarea, el nivel puede
+    // estar bloqueado: la grabación se guarda y se califica, pero completar no abre nada fuera de orden
+    @Transactional
+    public AudioRecibidoResponse recibir(long estudianteId, int nivelId, String origen, long textoId, byte[] audio,
+                                         Long tareaId) {
+        NivelDetalleResponse nivel = tareaId == null
+                ? niveles.detalle(estudianteId, nivelId)              // 404 o 403 si no puede entrar
+                : niveles.detalleParaTarea(estudianteId, nivelId);   // 404 si no existe
         if ("escritura".equals(nivel.tipoReto())) {
             throw new AudioInvalidoException("Este nivel es de escritura, no de lectura en voz alta");
         }
@@ -60,13 +74,20 @@ public class AudioService {
         if (!fragmento && !base && !TextoParaLeer.LECTURA.equals(origen)) {
             throw new AudioInvalidoException("El origen debe ser lectura, fragmento o base");
         }
-        Optional<Lectura> texto = fragmento ? lecturas.fragmentoPorId(textoId)
-                : base ? lecturas.basePorId(textoId)
-                : lecturas.porId(estudianteId, textoId);
-        Lectura lectura = texto.orElseThrow(LecturaNoEncontradaException::new);
+        Lectura lectura;
+        Long asignacionId;
+        if (tareaId != null) {
+            lectura = textoDeTarea(estudianteId, tareaId, origen, textoId, nivel.tipoReto());
+            asignacionId = tareaId;
+        } else {
+            Optional<Lectura> texto = fragmento ? lecturas.fragmentoPorId(textoId)
+                    : base ? lecturas.basePorId(textoId)
+                    : lecturas.porId(estudianteId, textoId);
+            lectura = texto.orElseThrow(LecturaNoEncontradaException::new);
+            // Si era una tarea del docente, se guarda para devolverle el mismo asignacionId en el resultado
+            asignacionId = lecturas.asignacionDe(estudianteId, origen, textoId).orElse(null);
+        }
         long duracionMs = validador.validar(audio);
-        // Si era una tarea del docente, se guarda para devolverle el mismo asignacionId en el resultado
-        Long asignacionId = lecturas.asignacionDe(estudianteId, origen, textoId).orElse(null);
 
         // T-414: primero el archivo; si falla la base se borra para no dejar audios sueltos
         String clave = almacen.guardar(estudianteId, nivelId, audio);
@@ -82,4 +103,22 @@ public class AudioService {
             throw e;
         }
     }
+
+    // La tarea es del alumno, su texto es el que grabó, es del mismo tipo que el nivel y no venció.
+    // Se puede volver a grabar mientras no venza (por ejemplo, con "Intentar de nuevo")
+    private Lectura textoDeTarea(long estudianteId, long tareaId, String origen, long textoId, String tipoNivel) {
+        TextoParaLeer tarea = lecturas.tareaPorId(estudianteId, tareaId).orElseThrow(TareaNoEncontradaException::new);
+        if (!tarea.origen().equals(origen) || tarea.lectura().id() != textoId) {
+            throw new AudioInvalidoException("La grabación no es de esta tarea");
+        }
+        if (!tipoNivel.equals(tarea.lectura().tipoReto())) {
+            throw new AudioInvalidoException("Este nivel no es del tipo de la tarea");
+        }
+        if (tarea.vencida(LocalDate.now(reloj.withZone(PERU)))) {
+            throw new TareaCerradaException("Esta tarea ya venció");
+        }
+        return tarea.lectura();
+    }
+
+    private static final ZoneId PERU = ZoneId.of("America/Lima");
 }

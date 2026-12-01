@@ -27,10 +27,11 @@ import coil.compose.AsyncImage
 import com.proyecto.movil.R
 import com.proyecto.movil.ui.theme.ColoresAventura
 
-// Pestañas del menú inferior. Tareas se agrega cuando el backend docente liste las del alumno
+// Pestañas del menú inferior
 enum class Pestana(val etiqueta: String, @DrawableRes val icono: Int) {
     AVENTURA("Aventura", R.drawable.ic_menu_aventura),
     LOGROS("Logros", R.drawable.ic_menu_logros),
+    TAREAS("Tareas", R.drawable.ic_menu_tareas),
     PERFIL("Perfil", R.drawable.ic_menu_perfil)
 }
 
@@ -84,9 +85,10 @@ private fun Contador(@DrawableRes icono: Int, valor: Int, color: Color, descripc
     }
 }
 
-// Menú inferior con tres pestañas grandes; la activa va en una pastilla amarilla
+// Menú inferior con pestañas grandes; la activa va en una pastilla amarilla.
+// conAviso: pestañas con un puntito rojo (por ejemplo, Tareas con tareas pendientes)
 @Composable
-fun MenuInferior(actual: Pestana, onElegir: (Pestana) -> Unit) {
+fun MenuInferior(actual: Pestana, onElegir: (Pestana) -> Unit, conAviso: Set<Pestana> = emptySet()) {
     Column(Modifier.fillMaxWidth().background(ColoresAventura.Tarjeta)) {
         HorizontalDivider(thickness = 2.dp, color = ColoresAventura.Linea)
         Row(Modifier.fillMaxWidth().padding(top = 6.dp, bottom = 10.dp)) {
@@ -114,6 +116,19 @@ fun MenuInferior(actual: Pestana, onElegir: (Pestana) -> Unit) {
                             tint = if (activa) ColoresAventura.AmarilloTexto else ColoresAventura.TextoSuave,
                             modifier = Modifier.size(26.dp)
                         )
+                        if (pestana in conAviso) {
+                            Box(
+                                Modifier
+                                    .align(Alignment.TopEnd)
+                                    .offset(x = 6.dp, y = (-2).dp)
+                                    .size(12.dp)
+                                    .clip(CircleShape)
+                                    .background(ColoresAventura.Rojo)
+                                    .border(2.dp, ColoresAventura.Tarjeta, CircleShape)
+                                    .semantics { contentDescription = "Tienes pendientes en ${pestana.etiqueta}" }
+                                    .testTag("aviso_pestana_${pestana.name.lowercase()}")
+                            )
+                        }
                     }
                     Text(
                         pestana.etiqueta,

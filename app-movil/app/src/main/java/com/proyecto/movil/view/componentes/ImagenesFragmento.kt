@@ -36,7 +36,7 @@ import com.proyecto.movil.model.remote.RetrofitClient
 import com.proyecto.movil.ui.theme.ColoresAventura
 
 // Coil con el mismo OkHttp de RetrofitClient: así la imagen lleva el token del alumno
-private object CargadorImagenes {
+internal object CargadorImagenes {
     @Volatile private var cargador: ImageLoader? = null
 
     fun de(contexto: Context): ImageLoader = cargador ?: synchronized(this) {

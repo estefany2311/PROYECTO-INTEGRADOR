@@ -61,6 +61,8 @@ fun PantallaGrabacion(
     nivelId: Int,
     onVolver: () -> Unit,
     onEnviada: (Long) -> Unit = {},
+    // Pestaña Tareas: la grabación va con la tarea (se puede entregar en un nivel aún no abierto)
+    asignacionId: Long? = null,
     lecturaViewModel: LecturaViewModel = viewModel(),
     grabacionViewModel: GrabacionViewModel = viewModel()
 ) {
@@ -77,8 +79,8 @@ fun PantallaGrabacion(
         // T-410: si la app pasa a segundo plano, se pausa el audio
         LifecycleEventEffect(Lifecycle.Event.ON_STOP) { grabacionViewModel.pausar() }
 
-        LaunchedEffect(nivelId) {
-            lecturaViewModel.cargar(nivelId)
+        LaunchedEffect(nivelId, asignacionId) {
+            if (asignacionId != null) lecturaViewModel.cargarTarea(asignacionId) else lecturaViewModel.cargar(nivelId)
             grabacionViewModel.revisarGuardada(nivelId)   // T-317: si ya grabó este nivel, se muestra
         }
 
@@ -93,7 +95,7 @@ fun PantallaGrabacion(
             reproduccion = reproduccion,
             onEscuchar = grabacionViewModel::escuchar,
             // T-417: sube el audio con el id de la lectura que tenía en pantalla
-            onEnviar = { lecturaActual?.let { grabacionViewModel.enviar(nivelId, it.lecturaId, it.origenParaEnviar) } }
+            onEnviar = { lecturaActual?.let { grabacionViewModel.enviar(nivelId, it.lecturaId, it.origenParaEnviar, asignacionId) } }
         )
     }
 }

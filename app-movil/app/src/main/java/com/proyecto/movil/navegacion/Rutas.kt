@@ -20,7 +20,11 @@ object Rutas {
     const val MAPA = "mapa"
     const val NIVEL = "nivel/{$ARG_NIVEL}"
     const val LECTURA = "lectura/{$ARG_NIVEL}"
-    const val GRABAR = "grabar/{$ARG_NIVEL}"
+    // asignacionId solo si la lectura se abrió desde la pestaña Tareas (-1 = desde el mapa)
+    const val GRABAR = "grabar/{$ARG_NIVEL}?$ARG_ASIGNACION={$ARG_ASIGNACION}"
+    // Lectura de una tarea pendiente abierta desde la pestaña Tareas
+    const val TAREA = "tarea/{$ARG_ASIGNACION}"
+    const val SIN_TAREA = -1L
     const val CONSIGNA = "consigna/{$ARG_NIVEL}"
     const val ESCRIBIR = "escribir/{$ARG_NIVEL}"
     const val ESPERA = "espera/{$ARG_EVIDENCIA}"
@@ -34,7 +38,8 @@ object Rutas {
         "pin/$estudianteId?$ARG_NOMBRE=${Uri.encode(nombre)}&$ARG_AVATAR=${Uri.encode(avatarUrl)}"
     fun nivel(nivelId: Int) = "nivel/$nivelId"
     fun lectura(nivelId: Int) = "lectura/$nivelId"
-    fun grabar(nivelId: Int) = "grabar/$nivelId"
+    fun grabar(nivelId: Int, asignacionId: Long? = null) = "grabar/$nivelId?$ARG_ASIGNACION=${asignacionId ?: SIN_TAREA}"
+    fun tarea(asignacionId: Long) = "tarea/$asignacionId"
     fun consigna(nivelId: Int) = "consigna/$nivelId"
     fun escribir(nivelId: Int) = "escribir/$nivelId"
     fun espera(evidenciaId: Long) = "espera/$evidenciaId"

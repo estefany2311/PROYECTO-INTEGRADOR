@@ -19,6 +19,10 @@ interface IColaEnvios {
     fun programar(estudianteId: Long, nivelId: Int, lecturaId: Long, origen: String) =
         programar(estudianteId, nivelId, lecturaId)
 
+    // Con la tarea abierta desde la pestaña Tareas (null desde el mapa)
+    fun programar(estudianteId: Long, nivelId: Int, lecturaId: Long, origen: String, asignacionId: Long?) =
+        programar(estudianteId, nivelId, lecturaId, origen)
+
     fun cancelar(estudianteId: Long, nivelId: Int)
 }
 
@@ -29,7 +33,10 @@ class ColaEnviosWorkManager(context: Context) : IColaEnvios {
     override fun programar(estudianteId: Long, nivelId: Int, lecturaId: Long) =
         programar(estudianteId, nivelId, lecturaId, LecturaNivel.ORIGEN_LECTURA)
 
-    override fun programar(estudianteId: Long, nivelId: Int, lecturaId: Long, origen: String) {
+    override fun programar(estudianteId: Long, nivelId: Int, lecturaId: Long, origen: String) =
+        programar(estudianteId, nivelId, lecturaId, origen, null)
+
+    override fun programar(estudianteId: Long, nivelId: Int, lecturaId: Long, origen: String, asignacionId: Long?) {
         val pedido = OneTimeWorkRequestBuilder<EnvioPendienteWorker>()
             .setConstraints(Constraints.Builder().setRequiredNetworkType(NetworkType.CONNECTED).build())
             .setBackoffCriteria(BackoffPolicy.EXPONENTIAL, 30, TimeUnit.SECONDS)
@@ -37,7 +44,8 @@ class ColaEnviosWorkManager(context: Context) : IColaEnvios {
                 EnvioPendienteWorker.ESTUDIANTE to estudianteId,
                 EnvioPendienteWorker.NIVEL to nivelId,
                 EnvioPendienteWorker.LECTURA to lecturaId,
-                EnvioPendienteWorker.ORIGEN to origen
+                EnvioPendienteWorker.ORIGEN to origen,
+                EnvioPendienteWorker.ASIGNACION to (asignacionId ?: EnvioPendienteWorker.SIN_TAREA)
             ))
             .build()
         // Una sola por niño y nivel: si vuelve a grabar, la nueva reemplaza a la anterior

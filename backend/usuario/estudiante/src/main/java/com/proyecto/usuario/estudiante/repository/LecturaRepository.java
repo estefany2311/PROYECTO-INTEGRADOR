@@ -63,6 +63,41 @@ public class LecturaRepository {
                 .optional();
     }
 
+    // Una tarea concreta del alumno (abierta desde la pestaña Tareas), con su texto activo y su plazo
+    public Optional<TextoParaLeer> tareaPorId(long estudianteId, long asignacionId) {
+        String lecturas = """
+                SELECT 'lectura' AS origen, l.id, l.titulo, l.texto, l.tipo_reto, l.grado, l.dificultad,
+                       a.id AS asignacion_id, a.fecha_limite
+                FROM asignacion a
+                JOIN lecturas l ON l.id = a.lectura_id
+                WHERE a.id = :a AND a.estudiante_id = :e AND l.activo
+                """;
+        String fragmentos = """
+                UNION ALL
+                SELECT 'fragmento' AS origen, f.id, f.titulo, f.texto, f.tipo_reto, f.grado, NULL AS dificultad,
+                       a.id AS asignacion_id, a.fecha_limite
+                FROM asignacion a
+                JOIN fragmento_docente f ON f.id = a.fragmento_id
+                WHERE a.id = :a AND a.estudiante_id = :e AND f.activo
+                """;
+        return jdbc.sql("SELECT * FROM (" + lecturas + (hayFragmentos() ? fragmentos : "") + ") x LIMIT 1")
+                .param("a", asignacionId)
+                .param("e", estudianteId)
+                .query(ASIGNADA)
+                .optional();
+    }
+
+    // Entregada: ya hay una lectura grabada con esa tarea, o el docente la tiene como entregada
+    public boolean tareaEntregada(long asignacionId) {
+        return Boolean.TRUE.equals(jdbc.sql("""
+                        SELECT EXISTS (SELECT 1 FROM evidencia_lectura WHERE asignacion_id = :a)
+                            OR EXISTS (SELECT 1 FROM asignacion WHERE id = :a AND estado = 'entregada')
+                        """)
+                .param("a", asignacionId)
+                .query(Boolean.class)
+                .single());
+    }
+
     // Catálogo del alumno: lecturas activas de su grado y tipo, generales o del docente de su aula,
     // de la más fácil a la más difícil. El nivel k del tipo usa la lectura k
     public List<Lectura> catalogo(long estudianteId, String tipoReto) {

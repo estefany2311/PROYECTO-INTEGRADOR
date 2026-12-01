@@ -45,4 +45,5 @@ sealed class ResultadoLectura {
     object SinLectura : ResultadoLectura()                                 // 404: aún no hay lectura para su grado
     object SesionVencida : ResultadoLectura()                              // 401
     object ErrorConexion : ResultadoLectura()
+    data class TareaCerrada(val mensaje: String?) : ResultadoLectura()     // 409: la tarea venció o ya se entregó
 }

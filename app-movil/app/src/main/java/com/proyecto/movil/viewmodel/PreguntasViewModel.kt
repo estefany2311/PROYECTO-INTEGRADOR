@@ -75,11 +75,10 @@ class PreguntasViewModel(
                 is ResultadoPreguntas.Error -> PreguntasUiState.Error(r.mensaje)
                 ResultadoPreguntas.SinConexion -> PreguntasUiState.Error(MENSAJE_SIN_INTERNET_CARGAR)
             }
-            // El texto del fragmento viene del backend estudiante; si falla, igual se ven las preguntas
-            if (nivelId > 0) {
-                val lectura = (lecturas.obtenerLectura(nivelId) as? ResultadoLectura.Exito)?.lectura
-                actualizar { it.copy(lectura = lectura) }
-            }
+            // El texto del fragmento viene del backend estudiante; si falla, igual se ven las preguntas.
+            // Desde la pestaña Tareas no hay nivel (0): se pide por la tarea (solo si sigue pendiente)
+            val texto = if (nivelId > 0) lecturas.obtenerLectura(nivelId) else lecturas.obtenerLecturaDeTarea(asignacionId)
+            (texto as? ResultadoLectura.Exito)?.lectura?.let { lectura -> actualizar { it.copy(lectura = lectura) } }
         }
     }
 

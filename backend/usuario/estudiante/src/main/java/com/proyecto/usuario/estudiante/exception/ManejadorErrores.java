@@ -86,6 +86,18 @@ public class ManejadorErrores {
         return respuesta(HttpStatus.NOT_FOUND, e.getMessage());
     }
 
+    // Tareas · 404: la tarea no existe o es de otro alumno
+    @ExceptionHandler(TareaNoEncontradaException.class)
+    public ResponseEntity<Map<String, Object>> tareaNoEncontrada(TareaNoEncontradaException e) {
+        return respuesta(HttpStatus.NOT_FOUND, e.getMessage());
+    }
+
+    // Tareas · 409: la tarea venció o ya se entregó
+    @ExceptionHandler(TareaCerradaException.class)
+    public ResponseEntity<Map<String, Object>> tareaCerrada(TareaCerradaException e) {
+        return respuesta(HttpStatus.CONFLICT, e.getMessage());
+    }
+
     // T-413 · 400: audio vacío, muy corto, muy largo o nivel de escritura
     @ExceptionHandler(AudioInvalidoException.class)
     public ResponseEntity<Map<String, Object>> audioInvalido(AudioInvalidoException e) {

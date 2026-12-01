@@ -33,8 +33,10 @@ public class AudioController {
             @RequestHeader(value = HttpHeaders.AUTHORIZATION, required = false) String authorization,
             @RequestParam long lecturaId,
             @RequestParam(defaultValue = "lectura") String origen,
+            // Solo si se abrió desde la pestaña Tareas: permite entregarla en un nivel que aún no está abierto
+            @RequestParam(required = false) Long asignacionId,
             @RequestPart("audio") MultipartFile audio) throws IOException {
         long estudianteId = autenticador.estudianteDe(authorization);
-        return audioService.recibir(estudianteId, nivelId, origen, lecturaId, audio.getBytes());
+        return audioService.recibir(estudianteId, nivelId, origen, lecturaId, audio.getBytes(), asignacionId);
     }
 }

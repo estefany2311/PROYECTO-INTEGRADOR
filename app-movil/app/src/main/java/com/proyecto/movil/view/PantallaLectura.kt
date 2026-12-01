@@ -49,6 +49,8 @@ fun PantallaLectura(
     onVolver: () -> Unit,
     onGrabar: (LecturaNivel) -> Unit,
     onPreguntas: (LecturaNivel) -> Unit = {},
+    // Pestaña Tareas: se carga el texto de esa tarea en vez del nivel
+    asignacionId: Long? = null,
     viewModel: LecturaViewModel = viewModel(),
     imagenesViewModel: ImagenesViewModel = viewModel()
 ) {
@@ -56,7 +58,9 @@ fun PantallaLectura(
     val indice by viewModel.indiceTamano.collectAsStateWithLifecycle()
     val imagenes by imagenesViewModel.imagenes.collectAsStateWithLifecycle()
 
-    LaunchedEffect(nivelId) { viewModel.cargar(nivelId) }
+    LaunchedEffect(nivelId, asignacionId) {
+        if (asignacionId != null) viewModel.cargarTarea(asignacionId) else viewModel.cargar(nivelId)
+    }
     // Solo un fragmento asignado puede traer imágenes; se piden aparte y nunca frenan la lectura
     val lectura = (estado as? LecturaUiState.Exito)?.lectura
     LaunchedEffect(lectura?.origen, lectura?.asignacionId) {

@@ -168,6 +168,72 @@ class AudioServiceTest {
         verifyNoInteractions(almacen, evidencias, eventos);
     }
 
+    // ---- Pestaña Tareas: la grabación trae la tarea y puede ir a un nivel bloqueado ----
+
+    private static final Lectura FRAGMENTO_ORALIDAD = new Lectura(4, "Caminando por el campo", "El campo estaba verde.", "oralidad", 1, null);
+
+    private void tareaOnce(java.time.LocalDate limite) {
+        when(lecturas.tareaPorId(8L, 11L)).thenReturn(Optional.of(
+                new com.proyecto.usuario.estudiante.model.TextoParaLeer("fragmento", FRAGMENTO_ORALIDAD, 11L, limite)));
+    }
+
+    private static NivelDetalleResponse cuentoCortoBloqueado() {
+        return new NivelDetalleResponse(3, 3, "Cuento corto", "oralidad", "", "bloqueado", 0);
+    }
+
+    @Test
+    void unaTareaSeGuardaEnUnNivelBloqueadoConSuAsignacion() {
+        byte[] audio = wav(4_000);
+        when(niveles.detalleParaTarea(8L, 3)).thenReturn(cuentoCortoBloqueado());
+        tareaOnce(null);
+        when(almacen.guardar(8L, 3, audio)).thenReturn("est_8/nivel_3.wav");
+        when(evidencias.crearAudio(8L, 3, "est_8/nivel_3.wav", AHORA)).thenReturn(70L);
+
+        AudioRecibidoResponse r = service.recibir(8L, 3, "fragmento", 4L, audio, 11L);
+
+        assertEquals(70L, r.evidenciaId());
+        verify(niveles, never()).detalle(anyLong(), anyInt());     // no da 403 por estar bloqueado
+        verify(evidencias).registrarLectura(70L, null, 4L, null, 11L, "El campo estaba verde.", 4_000, audio.length, AHORA);
+        verify(lecturas, never()).asignacionDe(anyLong(), anyString(), anyLong());
+    }
+
+    @Test
+    void unaTareaVencidaNoSeGraba() {
+        when(niveles.detalleParaTarea(8L, 3)).thenReturn(cuentoCortoBloqueado());
+        tareaOnce(java.time.LocalDate.of(2026, 11, 16));   // el reloj de la prueba está en el 17
+
+        assertThrows(com.proyecto.usuario.estudiante.exception.TareaCerradaException.class,
+                () -> service.recibir(8L, 3, "fragmento", 4L, wav(4_000), 11L));
+        verifyNoInteractions(almacen, evidencias, eventos);
+    }
+
+    @Test
+    void conOtroTextoQueElDeLaTareaEsUnError() {
+        when(niveles.detalleParaTarea(8L, 3)).thenReturn(cuentoCortoBloqueado());
+        tareaOnce(null);
+
+        assertThrows(AudioInvalidoException.class, () -> service.recibir(8L, 3, "fragmento", 9L, wav(4_000), 11L));
+        verifyNoInteractions(almacen, evidencias, eventos);
+    }
+
+    @Test
+    void enUnNivelDeOtroTipoQueLaTareaEsUnError() {
+        when(niveles.detalleParaTarea(8L, 1)).thenReturn(nivel("lectura"));
+        tareaOnce(null);
+
+        assertThrows(AudioInvalidoException.class, () -> service.recibir(8L, 1, "fragmento", 4L, wav(4_000), 11L));
+        verifyNoInteractions(almacen, evidencias, eventos);
+    }
+
+    @Test
+    void unaTareaQueNoEsDelAlumnoNoSeEncuentra() {
+        when(niveles.detalleParaTarea(8L, 3)).thenReturn(cuentoCortoBloqueado());
+        when(lecturas.tareaPorId(8L, 11L)).thenReturn(Optional.empty());
+
+        assertThrows(com.proyecto.usuario.estudiante.exception.TareaNoEncontradaException.class,
+                () -> service.recibir(8L, 3, "fragmento", 4L, wav(4_000), 11L));
+    }
+
     // Filtro por docente: porId no devuelve una lectura de otra aula, así que no se puede grabar
     @Test
     void lecturaDeOtraAulaResponde404() {

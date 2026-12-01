@@ -16,6 +16,7 @@ import com.proyecto.movil.model.Perfil
 import com.proyecto.movil.model.RespuestaOrtografia
 import com.proyecto.movil.model.ResultadoReto
 import com.proyecto.movil.model.SesionRespuesta
+import com.proyecto.movil.model.Tarea
 import com.proyecto.movil.model.TextoRecibido
 import com.proyecto.movil.model.VerificarTextoRequest
 import okhttp3.MultipartBody
@@ -50,6 +51,14 @@ interface ApiService {
     @GET("api/estudiante/niveles/{nivelId}/lectura")
     suspend fun obtenerLectura(@Path("nivelId") nivelId: Int): Response<LecturaNivel>
 
+    // Pestaña Tareas: todas las tareas del alumno del token, las más recientes primero
+    @GET("api/estudiante/tareas")
+    suspend fun obtenerTareas(): Response<List<Tarea>>
+
+    // El texto de una tarea pendiente; nivelId es el nivel donde se guardará la grabación (409 si ya no está pendiente)
+    @GET("api/estudiante/tareas/{asignacionId}/lectura")
+    suspend fun obtenerLecturaDeTarea(@Path("asignacionId") asignacionId: Long): Response<LecturaNivel>
+
     // Lección del nivel: ejercicios antes y después de leer, del mismo texto que /lectura
     @GET("api/estudiante/niveles/{nivelId}/ejercicios")
     suspend fun obtenerEjercicios(@Path("nivelId") nivelId: Int): Response<EjerciciosNivel>
@@ -75,8 +84,10 @@ interface ApiService {
     suspend fun subirAudio(
         @Path("nivelId") nivelId: Int,
         @Part("lecturaId") lecturaId: RequestBody,
-        @Part("origen") origen: RequestBody,   // "lectura" o "fragmento"
-        @Part audio: MultipartBody.Part
+        @Part("origen") origen: RequestBody,   // "lectura", "fragmento" o "base"
+        @Part audio: MultipartBody.Part,
+        // Solo desde la pestaña Tareas; null no se envía
+        @Part("asignacionId") asignacionId: RequestBody?
     ): Response<AudioRecibido>
 
     // T-418: cómo va la transcripción de la lectura (T-416). Response<> para leer el 401 y el 404

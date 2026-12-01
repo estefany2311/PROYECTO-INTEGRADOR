@@ -24,7 +24,8 @@ class EnvioPendienteWorker(
         sesionActual = { Dependencias.almacenSesion.leer()?.estudianteId },
         audios = AudioRepository(),
         // Trabajos que quedaron en cola antes de este cambio no traen origen: eran lecturas
-        origen = inputData.getString(ORIGEN) ?: LecturaNivel.ORIGEN_LECTURA
+        origen = inputData.getString(ORIGEN) ?: LecturaNivel.ORIGEN_LECTURA,
+        asignacionId = inputData.getLong(ASIGNACION, SIN_TAREA).takeIf { it != SIN_TAREA }
     )
 
     companion object {
@@ -32,6 +33,8 @@ class EnvioPendienteWorker(
         const val NIVEL = "nivelId"
         const val LECTURA = "lecturaId"
         const val ORIGEN = "origen"
+        const val ASIGNACION = "asignacionId"
+        const val SIN_TAREA = -1L
         const val INTENTOS_MAXIMOS = 10
 
         // Separado del Worker para poder probarlo sin WorkManager
@@ -43,12 +46,13 @@ class EnvioPendienteWorker(
             almacen: AlmacenGrabaciones,
             sesionActual: () -> Long?,
             audios: IAudioRepository,
-            origen: String = LecturaNivel.ORIGEN_LECTURA
+            origen: String = LecturaNivel.ORIGEN_LECTURA,
+            asignacionId: Long? = null
         ): Result {
             val grabacion = almacen.guardada(estudianteId, nivelId) ?: return Result.success()   // ya no hay nada que enviar
             // El token es del niño que tiene la sesión abierta: si es otro, se espera a que vuelva a entrar
             if (sesionActual() != estudianteId) return reintentar(intento)
-            return when (audios.enviar(nivelId, lecturaId, origen, grabacion.archivo) {}) {
+            return when (audios.enviar(nivelId, lecturaId, origen, asignacionId, grabacion.archivo) {}) {
                 is ResultadoEnvio.Exito -> {
                     almacen.borrar(estudianteId, nivelId)
                     Result.success()

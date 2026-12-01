@@ -35,6 +35,8 @@ import com.proyecto.movil.viewmodel.MapaUiState
 import com.proyecto.movil.viewmodel.MapaViewModel
 import com.proyecto.movil.viewmodel.MensajesViewModel
 import com.proyecto.movil.viewmodel.RachaViewModel
+import com.proyecto.movil.viewmodel.TareasViewModel
+import com.proyecto.movil.model.Tarea
 import kotlinx.coroutines.delay
 
 // Inicio después del PIN: barra con los contadores, la pestaña elegida y el menú inferior.
@@ -43,9 +45,11 @@ import kotlinx.coroutines.delay
 fun PantallaMapa(
     onSalir: (codigoAula: String?) -> Unit,
     onAbrirNivel: (nivelId: Int) -> Unit = {},
+    onAbrirTarea: (Tarea) -> Unit = {},
     viewModel: MapaViewModel = viewModel(),
     mensajesViewModel: MensajesViewModel = viewModel(),
-    rachaViewModel: RachaViewModel = viewModel()
+    rachaViewModel: RachaViewModel = viewModel(),
+    tareasViewModel: TareasViewModel = viewModel()
 ) {
     val sesion = viewModel.sesion
     val estado by viewModel.uiState.collectAsStateWithLifecycle()
@@ -60,8 +64,11 @@ fun PantallaMapa(
     LaunchedEffect(Unit) {
         viewModel.cargarMapa()
         rachaViewModel.cargar()   // al volver de un reto se pide otra vez: puede haber subido
+        tareasViewModel.cargar()  // para el puntito rojo de Tareas; al volver de una tarea se actualiza
     }
     val racha by rachaViewModel.racha.collectAsStateWithLifecycle()
+    val tareas by tareasViewModel.uiState.collectAsStateWithLifecycle()
+    val pendientes by tareasViewModel.pendientes.collectAsStateWithLifecycle()
 
     // Pestaña del menú inferior; rememberSaveable la mantiene al girar la tablet
     var pestana by rememberSaveable { mutableStateOf(Pestana.AVENTURA) }
@@ -70,6 +77,8 @@ fun PantallaMapa(
 
     // Cada vez que se abre Logros se piden los mensajes del profesor (puede haber escrito uno nuevo)
     LaunchedEffect(pestana) { if (pestana == Pestana.LOGROS) mensajesViewModel.cargar() }
+    // Y al abrir Tareas se pide la lista otra vez (el profesor pudo asignar o calificar una)
+    LaunchedEffect(pestana) { if (pestana == Pestana.TAREAS) tareasViewModel.cargar() }
 
     // T-240: el mensaje del nivel bloqueado se oculta solo (si se toca otro, el tiempo empieza de nuevo)
     LaunchedEffect(aviso) {
@@ -105,6 +114,12 @@ fun PantallaMapa(
                     Pestana.AVENTURA -> contenidoMapa()
                     // Sin mapa (cargando o error) se muestra lo mismo que en Aventura: carga o reintentar
                     Pestana.LOGROS -> if (mapa != null) ContenidoLogros(mapa, mensajes, racha) else contenidoMapa()
+                    Pestana.TAREAS -> ContenidoTareas(
+                        estado = tareas,
+                        onAbrir = onAbrirTarea,
+                        onReintentar = tareasViewModel::cargar,
+                        urlMiniatura = tareasViewModel::urlMiniatura
+                    )
                     // Perfil no depende del mapa: siempre se puede salir
                     Pestana.PERFIL -> ContenidoPerfilAlumno(
                         nombre = sesion?.nombre ?: "",
@@ -115,7 +130,11 @@ fun PantallaMapa(
                     )
                 }
             }
-            MenuInferior(actual = pestana, onElegir = { pestana = it })
+            MenuInferior(
+                actual = pestana,
+                onElegir = { pestana = it },
+                conAviso = if (pendientes > 0) setOf(Pestana.TAREAS) else emptySet()
+            )
         }
         aviso?.let { mensaje ->
             AvisoNivelBloqueado(

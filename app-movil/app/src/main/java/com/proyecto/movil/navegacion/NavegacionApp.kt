@@ -9,6 +9,7 @@ import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
 import androidx.navigation.compose.rememberNavController
 import androidx.navigation.navArgument
+import androidx.lifecycle.viewmodel.compose.viewModel
 import com.proyecto.movil.Dependencias
 import com.proyecto.movil.model.Ejercicio
 import com.proyecto.movil.model.TipoReto
@@ -78,6 +79,12 @@ fun NavegacionApp(almacen: IAlmacenSesion = Dependencias.almacenSesion) {
         composable(Rutas.MAPA) {
             PantallaMapa(
                 onAbrirNivel = { nivelId -> nav.navigate(Rutas.nivel(nivelId)) },
+                // Pestaña Tareas: una pendiente de lectura u oralidad abre su lectura; las demás
+                // (entregadas, vencidas, calificadas o de escritura) abren sus preguntas con la nota
+                onAbrirTarea = { tarea ->
+                    if (tarea.esPendiente && !tarea.esDeEscritura) nav.navigate(Rutas.tarea(tarea.asignacionId))
+                    else nav.navigate(Rutas.preguntas(tarea.asignacionId, 0))
+                },
                 // T-208: vuelve a "¿Quién eres?" del mismo salón para que entre otro niño
                 onSalir = { codigoAula ->
                     nav.irSinVolver(Rutas.CODIGO_AULA)
@@ -109,17 +116,44 @@ fun NavegacionApp(almacen: IAlmacenSesion = Dependencias.almacenSesion) {
                 }
             )
         }
-        composable(Rutas.GRABAR, arguments = ARGUMENTO_NIVEL) { entrada ->
+        // Lectura de una tarea pendiente desde la pestaña Tareas (sin calentamiento: es el texto del profesor)
+        composable(
+            Rutas.TAREA,
+            arguments = listOf(navArgument(Rutas.ARG_ASIGNACION) { type = NavType.LongType })
+        ) { entrada ->
+            val asignacionId = entrada.arguments?.getLong(Rutas.ARG_ASIGNACION) ?: 0L
+            PantallaLectura(
+                nivelId = 0,
+                asignacionId = asignacionId,
+                onVolver = { nav.popBackStack() },
+                onGrabar = { lectura -> nav.navigate(Rutas.grabar(lectura.nivelId, asignacionId)) },
+                onPreguntas = { nav.navigate(Rutas.preguntas(asignacionId, 0)) }
+            )
+        }
+        composable(
+            Rutas.GRABAR,
+            arguments = listOf(
+                navArgument(Rutas.ARG_NIVEL) { type = NavType.IntType },
+                navArgument(Rutas.ARG_ASIGNACION) { type = NavType.LongType; defaultValue = Rutas.SIN_TAREA }
+            )
+        ) { entrada ->
+            val asignacionId = entrada.arguments?.getLong(Rutas.ARG_ASIGNACION)?.takeIf { it != Rutas.SIN_TAREA }
+            // Una tarea usa el texto que ya cargó su pantalla (si ya se entregó, el backend no lo vuelve a dar)
+            val entradaTarea = remember(entrada) {
+                if (asignacionId == null) null else runCatching { nav.getBackStackEntry(Rutas.TAREA) }.getOrNull()
+            }
             PantallaGrabacion(
                 nivelId = entrada.nivelId(),
+                asignacionId = asignacionId,
                 onVolver = { nav.popBackStack() },
                 // T-418: al enviar pasa a las preguntas de comprensión y luego a la espera (la IA trabaja
-                // mientras tanto); "atrás" ya no regresa a la grabación
+                // mientras tanto); "atrás" ya no regresa a la grabación. Una tarea va directo a la espera
                 onEnviada = { evidenciaId ->
-                    nav.navigate(Rutas.leccionDespues(entrada.nivelId(), evidenciaId)) {
-                        popUpTo(Rutas.GRABAR) { inclusive = true }
-                    }
-                }
+                    val destino = if (asignacionId != null) Rutas.espera(evidenciaId)
+                    else Rutas.leccionDespues(entrada.nivelId(), evidenciaId)
+                    nav.navigate(destino) { popUpTo(Rutas.GRABAR) { inclusive = true } }
+                },
+                lecturaViewModel = if (entradaTarea != null) viewModel(entradaTarea) else viewModel()
             )
         }
         // Lección interactiva: "antes" lleva a la lectura y "despues" al resultado de la grabación.
@@ -151,9 +185,9 @@ fun NavegacionApp(almacen: IAlmacenSesion = Dependencias.almacenSesion) {
             PantallaEspera(
                 evidenciaId = entrada.arguments?.getLong(Rutas.ARG_EVIDENCIA) ?: 0L,
                 onVolverAlMapa = { nav.popBackStack(Rutas.MAPA, inclusive = false) },
-                // T-431: vuelve a la lectura del mismo nivel para leer y grabar otra vez
+                // T-431: vuelve a la lectura del mismo nivel (o de la tarea) para leer y grabar otra vez
                 onIntentarDeNuevo = { nivelId ->
-                    if (!nav.popBackStack(Rutas.LECTURA, inclusive = false)) {
+                    if (!nav.popBackStack(Rutas.TAREA, inclusive = false) && !nav.popBackStack(Rutas.LECTURA, inclusive = false)) {
                         nav.navigate(Rutas.lectura(nivelId)) { popUpTo(Rutas.MAPA) }
                     }
                 },

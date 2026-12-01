@@ -39,6 +39,22 @@ public class NivelService {
     public record EstadoNivel(int nivelId, int orden, String estado) {}
 
     public NivelDetalleResponse detalle(long estudianteId, int nivelId) {
+        ConAnterior r = calcular(estudianteId, nivelId);
+        if (BLOQUEADO.equals(r.detalle().estado())) {
+            throw new NivelBloqueadoException(r.anterior().map(Nivel::nombre).orElse(null));
+        }
+        return r.detalle();
+    }
+
+    // Igual que detalle, pero un nivel bloqueado no da error: una tarea del docente se puede entregar
+    // en un nivel al que el alumno todavía no llegó (el mapa no cambia: completar sigue rechazándolo)
+    public NivelDetalleResponse detalleParaTarea(long estudianteId, int nivelId) {
+        return calcular(estudianteId, nivelId).detalle();
+    }
+
+    private record ConAnterior(NivelDetalleResponse detalle, Optional<Nivel> anterior) {}
+
+    private ConAnterior calcular(long estudianteId, int nivelId) {
         Nivel nivel = niveles.buscarActivo(nivelId).orElseThrow(NivelNoEncontradoException::new);
         Optional<NivelRepository.Progreso> progreso = niveles.progreso(estudianteId, nivelId);
         Optional<Nivel> anterior = niveles.anterior(nivel.orden());
@@ -46,13 +62,9 @@ public class NivelService {
         String estado = progreso.map(NivelRepository.Progreso::estado)
                 .orElseGet(() -> estadoSinProgreso(estudianteId, anterior));
 
-        if (BLOQUEADO.equals(estado)) {
-            throw new NivelBloqueadoException(anterior.map(Nivel::nombre).orElse(null));
-        }
-
         int puntos = progreso.map(NivelRepository.Progreso::puntos).orElse(0);
-        return new NivelDetalleResponse(nivel.id(), nivel.orden(), nivel.nombre(), nivel.tipoReto(),
-                nivel.descripcion(), estado, puntos);
+        return new ConAnterior(new NivelDetalleResponse(nivel.id(), nivel.orden(), nivel.nombre(), nivel.tipoReto(),
+                nivel.descripcion(), estado, puntos), anterior);
     }
 
     @Transactional
