@@ -5,21 +5,21 @@
 
 /* 1) PANEL DE COLORES: cambia el valor y guarda (Ctrl + S) */
 .main.pagina-reportes {
-  --fondo: #DCECE8;                    /* fondo de la pestaña (menta Yalliq) */
-  --titulo: #22303C;                   /* color del título grande */
+  --fondo: #F7F5EF;                    /* fondo de la pestaña (menta Yalliq) */
+  --titulo: #1F2937;                   /* color del título grande */
   --titulo-tamano: 22px;               /* tamaño del título grande */
-  --subtitulo: #5E6B73;                /* texto debajo del título (ruta) */
-  --tarjeta-fondo: #F6FBFA;            /* fondo de las tarjetas y tablas */
-  --tarjeta-borde: #C9DFDA;            /* borde de las tarjetas */
-  --tarjeta-radio: 12px;               /* qué tan redondas son las esquinas */
-  --tarjeta-titulo: #22303C;           /* títulos dentro de las tarjetas */
-  --tarjeta-encabezado-fondo: #F6FBFA; /* franja de arriba de las tarjetas */
-  --tabla-encabezado-fondo: #EAF4F2;   /* fila de títulos de la tabla: fondo */
-  --tabla-encabezado-texto: #5E6B73;   /* fila de títulos de la tabla: texto */
-  --tabla-fila-hover: #EEF6F4;         /* color al pasar el mouse por una fila */
-  --boton: #0A8378;                    /* botones principales */
-  --boton-hover: #08665E;              /* botones principales al pasar el mouse */
-  --nota: #5E6B73;                     /* textos pequeños grises */
+  --subtitulo: #6B7280;                /* texto debajo del título (ruta) */
+  --tarjeta-fondo: #FFFFFF;            /* fondo de las tarjetas y tablas */
+  --tarjeta-borde: #EAE6DC;            /* borde de las tarjetas */
+  --tarjeta-radio: 18px;               /* qué tan redondas son las esquinas */
+  --tarjeta-titulo: #1F2937;           /* títulos dentro de las tarjetas */
+  --tarjeta-encabezado-fondo: #FFFFFF; /* franja de arriba de las tarjetas */
+  --tabla-encabezado-fondo: #FAF7F0;   /* fila de títulos de la tabla: fondo */
+  --tabla-encabezado-texto: #6B7280;   /* fila de títulos de la tabla: texto */
+  --tabla-fila-hover: #FBF8F1;         /* color al pasar el mouse por una fila */
+  --boton: #F59E0B;                    /* botones principales */
+  --boton-hover: #D97706;              /* botones principales al pasar el mouse */
+  --nota: #6B7280;                     /* textos pequeños grises */
   /* Semáforo */
   --verde: #16A34A;
   --amarillo: #D97706;
@@ -44,7 +44,7 @@
   background: var(--tono-suave);
 }
 .pagina-reportes .tarjeta-valor { font-size: 26px; font-weight: 900; line-height: 1.15; }
-.pagina-reportes .tono-verde-marca { --tono: #0A8378; --tono-suave: #E3F2F0; }
+.pagina-reportes .tono-verde-marca { --tono: #D97706; --tono-suave: #FEF3C7; }
 .pagina-reportes .tono-azul { --tono: #4F7CAC; --tono-suave: #E7EEF7; }
 .pagina-reportes .tono-naranja { --tono: #D9822B; --tono-suave: #FBEEDD; }
 .pagina-reportes .tono-rojo { --tono: #B5534A; --tono-suave: #F8E6E4; }
@@ -54,7 +54,7 @@
   display: inline-flex;
   gap: 4px;
   padding: 4px;
-  background: #EAF4F2;
+  background: #FAF7F0;
   border: 1px solid var(--tarjeta-borde);
   border-radius: 10px;
 }
@@ -66,8 +66,8 @@
   padding: 5px 14px;
   border-radius: 7px;
 }
-.pagina-reportes .filtro-vista button:hover { color: #0A8378; }
-.pagina-reportes .filtro-vista button.activo { background: #0A8378; color: #fff; box-shadow: 0 1px 3px rgba(10, 131, 120, .35); }
+.pagina-reportes .filtro-vista button:hover { color: #B45309; }
+.pagina-reportes .filtro-vista button.activo { background: linear-gradient(135deg, #F59E0B, #FBBF24); color: #fff; box-shadow: 0 1px 3px rgba(245, 158, 11, .35); }
 
 /* Promedios con su punto de color */
 .pagina-reportes .promedio { display: inline-flex; align-items: center; gap: 6px; font-weight: 700; }

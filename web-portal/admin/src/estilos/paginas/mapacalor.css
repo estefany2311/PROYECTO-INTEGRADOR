@@ -5,23 +5,23 @@
 
 /* 1) PANEL DE COLORES: cambia el valor y guarda (Ctrl + S) */
 .main.pagina-mapacalor {
-  --fondo: #DCECE8;                    /* fondo de la pestaña */
-  --titulo: #22303C;                   /* color del título grande */
+  --fondo: #F7F5EF;                    /* fondo de la pestaña */
+  --titulo: #1F2937;                   /* color del título grande */
   --titulo-tamano: 22px;               /* tamaño del título grande */
-  --subtitulo: #5E6B73;                /* texto debajo del título (ruta) */
-  --tarjeta-fondo: #F6FBFA;            /* fondo de las tarjetas */
-  --tarjeta-borde: #C9DFDA;            /* borde de las tarjetas */
-  --tarjeta-radio: 12px;               /* qué tan redondas son las esquinas */
-  --boton: #0A8378;                    /* botones principales */
-  --boton-hover: #08665E;              /* botones al pasar el mouse */
-  --nota: #5E6B73;                     /* textos pequeños grises */
+  --subtitulo: #6B7280;                /* texto debajo del título (ruta) */
+  --tarjeta-fondo: #FFFFFF;            /* fondo de las tarjetas */
+  --tarjeta-borde: #EAE6DC;            /* borde de las tarjetas */
+  --tarjeta-radio: 18px;               /* qué tan redondas son las esquinas */
+  --boton: #F59E0B;                    /* botones principales */
+  --boton-hover: #D97706;              /* botones al pasar el mouse */
+  --nota: #6B7280;                     /* textos pequeños grises */
   /* Escala de 5 tonos (T-352): fondo claro + texto oscuro del mismo tono = buen contraste */
   --calor-1: #F4C7C3; --calor-1-texto: #7A1C14;   /* 0–44   Necesita apoyo */
   --calor-2: #F9DDB4; --calor-2-texto: #7A4B00;   /* 45–59  En proceso */
   --calor-3: #F3EDB8; --calor-3-texto: #5E5600;   /* 60–69  Regular */
   --calor-4: #BFE5CF; --calor-4-texto: #155B33;   /* 70–84  Bien */
   --calor-5: #7FCBA3; --calor-5-texto: #0B3F22;   /* 85–100 Muy bien */
-  --calor-0: #E6ECEB; --calor-0-texto: #5E6B73;   /* Sin datos */
+  --calor-0: #E6ECEB; --calor-0-texto: #6B7280;   /* Sin datos */
 }
 
 /* 2) REGLAS SOLO DE ESTA PESTAÑA (empieza siempre con .pagina-mapacalor) */
@@ -69,4 +69,4 @@
 .pagina-mapacalor .leyenda-calor .cuadro { width: 22px; height: 16px; border-radius: 4px; }
 .pagina-mapacalor .etiqueta-calor {
   display: inline-block; font-size: 12px; font-weight: 800; border-radius: 6px; padding: 3px 8px; margin-left: 6px;
-}
+}

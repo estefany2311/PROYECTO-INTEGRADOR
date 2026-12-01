@@ -5,15 +5,15 @@
 
 /* 1) PANEL DE COLORES: cambia el valor y guarda (Ctrl + S) */
 .login-pagina {
-  --login-fondo: #EEF2F1;                                             /* fondo de la página */
-  --login-panel: linear-gradient(155deg, #0E9F92 0%, #0A8378 55%, #08665E 100%); /* lado verde */
+  --login-fondo: #F7F5EF;                                             /* fondo de la página */
+  --login-panel: linear-gradient(155deg, #FBBF24 0%, #F59E0B 55%, #D97706 100%); /* lado ámbar */
   --login-halo: #F4EFE6;                                              /* círculo detrás del koala */
   --login-tarjeta: #FFFFFF;                                           /* lado del formulario */
   --login-titulo: #1F2937;                                            /* "Te damos la bienvenida" */
   --login-subtitulo: #6B7280;                                         /* texto debajo del título */
-  --login-borde: #DDE3EA;                                             /* borde de los campos */
-  --login-boton: #0A8378;                                             /* botón Ingresar */
-  --login-boton-hover: #08665E;                                       /* botón al pasar el mouse */
+  --login-borde: #EAE6DC;                                             /* borde de los campos */
+  --login-boton: #F59E0B;                                             /* botón Ingresar */
+  --login-boton-hover: #D97706;                                       /* botón al pasar el mouse */
 }
 
 /* 2) REGLAS SOLO DEL LOGIN (empieza siempre con .login-pagina) */
@@ -24,7 +24,7 @@
   grid-template-columns: 1fr;
   padding: 24px;
   background:
-    radial-gradient(1100px 600px at 10% 0%, #DCEDEA 0%, transparent 60%),
+    radial-gradient(1100px 600px at 10% 0%, #FEF3C7 0%, transparent 60%),
     radial-gradient(900px 600px at 100% 100%, #EFE6D8 0%, transparent 60%),
     var(--login-fondo);
 }
@@ -38,7 +38,7 @@
   background: var(--login-tarjeta);
   border-radius: 22px;
   overflow: hidden;
-  box-shadow: 0 30px 60px -20px rgba(8, 102, 94, .25), 0 0 0 1px rgba(8, 102, 94, .06);
+  box-shadow: 0 30px 60px -20px rgba(31, 41, 55, .18), 0 0 0 1px rgba(31, 41, 55, .05);
 }
 
 /* Lado verde con el koala y el nombre */
@@ -104,8 +104,8 @@
   font-weight: 800;
   letter-spacing: .06em;
   text-transform: uppercase;
-  color: #08665E;
-  background: #E6F3F2;
+  color: #92400E;
+  background: #FEF3C7;
   border-radius: 999px;
   padding: 5px 11px;
 }
@@ -123,7 +123,7 @@
   border-radius: 12px;
   font-size: 15.5px;
   font-weight: 800;
-  box-shadow: 0 10px 20px -10px rgba(10, 131, 120, .7);
+  box-shadow: 0 10px 20px -10px rgba(245, 158, 11, .7);
   margin-top: 8px;
 }
 .login-pagina .btn-primary {

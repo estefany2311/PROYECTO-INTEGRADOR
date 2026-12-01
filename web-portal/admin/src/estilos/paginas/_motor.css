@@ -11,24 +11,25 @@
 
 /* Valores por defecto (los mismos colores de App.css) */
 .main {
-  --fondo: #DCECE8;
+  --fondo: #F7F5EF;
   --texto: var(--text);
-  --titulo: #22303C;
+  --titulo: #1F2937;
   --titulo-tamano: 22px;
-  --subtitulo: #5E6B73;
+  --subtitulo: #6B7280;
   --etiqueta-fondo: var(--accent-soft);
   --etiqueta-texto: var(--accent-text);
-  --tarjeta-fondo: #F6FBFA;
-  --tarjeta-borde: #C9DFDA;
-  --tarjeta-radio: 12px;
-  --tarjeta-titulo: #22303C;
-  --tarjeta-encabezado-fondo: #F6FBFA;
-  --tabla-encabezado-fondo: #EAF4F2;
-  --tabla-encabezado-texto: #5E6B73;
-  --tabla-fila-hover: #EEF6F4;
+  --tarjeta-fondo: #FFFFFF;
+  --tarjeta-borde: #EAE6DC;
+  --tarjeta-radio: 18px;
+  --tarjeta-linea: #FBBF24;            /* línea amarilla de arriba de las tarjetas */
+  --tarjeta-titulo: #1F2937;
+  --tarjeta-encabezado-fondo: #FFFFFF;
+  --tabla-encabezado-fondo: #FAF7F0;
+  --tabla-encabezado-texto: #6B7280;
+  --tabla-fila-hover: #FBF8F1;
   --boton: var(--primary);
   --boton-hover: var(--primary-dark);
-  --nota: #5E6B73;
+  --nota: #6B7280;
 }
 
 /* Dónde se usa cada variable */
@@ -40,7 +41,9 @@
 .main .content .card {
   background-color: var(--tarjeta-fondo);
   border-color: var(--tarjeta-borde);
+  border-top: 4px solid var(--tarjeta-linea);
   border-radius: var(--tarjeta-radio);
+  box-shadow: 0 8px 24px rgba(31, 41, 55, .05);
 }
 .main .content .card-header {
   background: var(--tarjeta-encabezado-fondo);
@@ -67,25 +70,13 @@
    --encabezado-fondo y --encabezado-borde */
 .main .content .page-title {
   position: relative;
-  background-color: var(--encabezado-fondo, #FFF8E7);
-  background-image: repeating-linear-gradient(transparent 0 27px, rgba(79, 124, 172, .13) 27px 28px);
-  background-position: 0 12px;
-  border: 1px solid var(--encabezado-borde, #E9DDBF);
+  background-color: var(--encabezado-fondo, #FFFFFF);
+  border: 1px solid var(--encabezado-borde, #EAE6DC);
+  border-top: 4px solid var(--tarjeta-linea);
   border-radius: var(--tarjeta-radio);
-  padding: 16px 20px 16px 66px;
+  box-shadow: 0 8px 24px rgba(31, 41, 55, .05);
+  padding: 16px 22px;
   align-items: center !important;
   overflow: hidden;
 }
-.main .content .page-title::before {
-  content: "";
-  position: absolute;
-  left: 48px;
-  top: 0;
-  bottom: 0;
-  width: 1px;
-  background: rgba(220, 90, 90, .3);
-}
-@media (max-width: 575px) {
-  .main .content .page-title { padding-left: 20px; }
-  .main .content .page-title::before { display: none; }
-}
+.main .content .page-title h1 { font-family: "Outfit", "Segoe UI", sans-serif; font-weight: 700; }
