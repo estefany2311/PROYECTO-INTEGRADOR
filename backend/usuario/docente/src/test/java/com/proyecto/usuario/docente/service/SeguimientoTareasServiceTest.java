@@ -52,7 +52,7 @@ class SeguimientoTareasServiceTest {
     @BeforeEach
     void preparar() {
         service = new SeguimientoTareasService(asignacionRepository, aulaRepository, lecturaRepository,
-                fragmentoRepository);
+                fragmentoRepository, org.mockito.Mockito.mock(ResumenPreguntas.class));
 
         aula = new Aula();
         aula.setDocenteId(1L);

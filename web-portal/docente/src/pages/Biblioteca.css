@@ -89,3 +89,21 @@
   font-size: 0.85rem;
   white-space: pre-line;
 }
+
+/* preguntas del fragmento y respuestas del alumno */
+.preguntas-editor,
+.respuestas-lista {
+  display: grid;
+  gap: 10px;
+  margin: 8px 0 12px;
+  padding-left: 22px;
+}
+
+.respuesta-texto {
+  margin: 0;
+  padding: 8px 12px;
+  border: 1px solid var(--borde);
+  border-radius: 10px;
+  background: var(--superficie);
+  white-space: pre-line;
+}

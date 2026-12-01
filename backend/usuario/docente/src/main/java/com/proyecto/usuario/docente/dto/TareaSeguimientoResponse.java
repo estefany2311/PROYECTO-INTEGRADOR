@@ -22,6 +22,24 @@ public record TareaSeguimientoResponse(
         LocalDate fechaLimite,
         String estado,
         LocalDateTime entregadaEn,
-        Boolean entregadaATiempo
+        Boolean entregadaATiempo,
+        // Biblioteca: preguntas de la tarea, cuántas respondió y su nota (0 a 20)
+        int preguntas,
+        int respondidas,
+        Integer notaPreguntas
 ) {
+    public TareaSeguimientoResponse(Long id, Long lecturaId, String lecturaTitulo,
+                                    Long estudianteId, String nombres, String apellidos,
+                                    String gradoNombre, LocalDateTime fechaAsignacion,
+                                    LocalDate fechaLimite, String estado,
+                                    LocalDateTime entregadaEn, Boolean entregadaATiempo) {
+        this(id, lecturaId, lecturaTitulo, estudianteId, nombres, apellidos, gradoNombre,
+                fechaAsignacion, fechaLimite, estado, entregadaEn, entregadaATiempo, 0, 0, null);
+    }
+
+    public TareaSeguimientoResponse conPreguntas(int total, int contestadas, Integer nota) {
+        return new TareaSeguimientoResponse(id, lecturaId, lecturaTitulo, estudianteId, nombres,
+                apellidos, gradoNombre, fechaAsignacion, fechaLimite, estado, entregadaEn,
+                entregadaATiempo, total, contestadas, nota);
+    }
 }

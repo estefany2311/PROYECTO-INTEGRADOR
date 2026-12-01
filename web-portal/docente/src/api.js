@@ -171,6 +171,25 @@ export const asignarFragmento = (aulaId, fragmentoId, datos) =>
     body: JSON.stringify(datos),
   });
 
+// Biblioteca: respuestas a las preguntas de una tarea y su nota (0 a 20).
+export const obtenerRespuestas = (aulaId, asignacionId) =>
+  pedir(`/api/docente/aulas/${aulaId}/asignaciones/${asignacionId}/preguntas`);
+export const calificarPreguntas = (aulaId, asignacionId, datos) =>
+  pedir(`/api/docente/aulas/${aulaId}/asignaciones/${asignacionId}/calificacion-preguntas`, {
+    method: "PUT",
+    body: JSON.stringify(datos),
+  });
+export const descargarAudioRespuesta = async (aulaId, asignacionId, preguntaId) => {
+  const res = await llamar(
+    `/api/docente/aulas/${aulaId}/asignaciones/${asignacionId}/preguntas/${preguntaId}/audio`
+  );
+  if (!res.ok) {
+    const datos = await res.json().catch(() => null);
+    throw new Error(datos?.mensaje || "No se pudo cargar el audio");
+  }
+  return res.blob();
+};
+
 // T-190: catálogo de lecturas del aula. Los filtros son opcionales y los aplica el backend (T-189)
 export const listarLecturas = (aulaId, filtros = {}) => {
   const params = new URLSearchParams();

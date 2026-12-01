@@ -4,7 +4,11 @@ import com.proyecto.usuario.docente.dto.FragmentoRequest;
 import com.proyecto.usuario.docente.dto.FragmentoResponse;
 import com.proyecto.usuario.docente.dto.LibroResponse;
 import com.proyecto.usuario.docente.exception.ReglaNegocioException;
+import com.proyecto.usuario.docente.dto.PreguntaRequest;
+import com.proyecto.usuario.docente.dto.PreguntaResponse;
 import com.proyecto.usuario.docente.model.FragmentoDocente;
+import com.proyecto.usuario.docente.model.FragmentoPregunta;
+import com.proyecto.usuario.docente.repository.FragmentoPreguntaRepository;
 import com.proyecto.usuario.docente.repository.AsignacionRepository;
 import com.proyecto.usuario.docente.repository.FragmentoDocenteRepository;
 import com.proyecto.usuario.docente.repository.LibroRepository;
@@ -12,7 +16,10 @@ import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import java.util.ArrayList;
 import java.util.List;
+import java.util.Map;
+import java.util.stream.Collectors;
 
 /**
  * Biblioteca: el catálogo propio de cada docente con fragmentos de los libros.
@@ -29,10 +36,13 @@ public class FragmentoService {
     private final FragmentoDocenteRepository fragmentoRepository;
     private final LibroRepository libroRepository;
     private final AsignacionRepository asignacionRepository;
+    private final FragmentoPreguntaRepository preguntaRepository;
 
     public FragmentoService(FragmentoDocenteRepository fragmentoRepository,
                             LibroRepository libroRepository,
-                            AsignacionRepository asignacionRepository) {
+                            AsignacionRepository asignacionRepository,
+                            FragmentoPreguntaRepository preguntaRepository) {
+        this.preguntaRepository = preguntaRepository;
         this.asignacionRepository = asignacionRepository;
         this.fragmentoRepository = fragmentoRepository;
         this.libroRepository = libroRepository;
@@ -59,13 +69,32 @@ public class FragmentoService {
                 req.paginaDesde(), req.paginaHasta(), req.titulo().trim(), req.texto().trim(),
                 req.tipoReto(), libro.grado().shortValue());
 
-        return respuesta(fragmentoRepository.save(fragmento));
+        FragmentoDocente guardado = fragmentoRepository.save(fragmento);
+
+        List<FragmentoPregunta> preguntas = new ArrayList<>();
+        for (PreguntaRequest pregunta : req.preguntas()) {
+            preguntas.add(new FragmentoPregunta(guardado.getId(), (short) (preguntas.size() + 1),
+                    pregunta.enunciado().trim(), pregunta.tipoRespuesta()));
+        }
+        if (!preguntas.isEmpty()) {
+            preguntas = preguntaRepository.saveAll(preguntas);
+        }
+        return respuesta(guardado, preguntas);
     }
 
     @Transactional(readOnly = true)
     public List<FragmentoResponse> listar(Long docenteId) {
-        return fragmentoRepository.findByDocenteIdAndActivoTrueOrderByCreadoEnDescIdDesc(docenteId).stream()
-                .map(FragmentoService::respuesta)
+        List<FragmentoDocente> fragmentos = fragmentoRepository
+                .findByDocenteIdAndActivoTrueOrderByCreadoEnDescIdDesc(docenteId);
+        // una sola consulta para las preguntas de todos
+        Map<Long, List<FragmentoPregunta>> preguntas = fragmentos.isEmpty() ? Map.of()
+                : preguntaRepository
+                        .findByFragmentoIdInOrderByOrdenAsc(
+                                fragmentos.stream().map(FragmentoDocente::getId).toList())
+                        .stream()
+                        .collect(Collectors.groupingBy(FragmentoPregunta::getFragmentoId));
+        return fragmentos.stream()
+                .map(f -> respuesta(f, preguntas.getOrDefault(f.getId(), List.of())))
                 .toList();
     }
 
@@ -100,10 +129,14 @@ public class FragmentoService {
         }
     }
 
-    private static FragmentoResponse respuesta(FragmentoDocente f) {
+    private static FragmentoResponse respuesta(FragmentoDocente f, List<FragmentoPregunta> preguntas) {
         return new FragmentoResponse(f.getId(), f.getLibroId(), f.getLibroTitulo(),
                 f.getPaginaDesde(), f.getPaginaHasta(), f.getTitulo(), f.getTexto(),
                 f.getTipoReto(), f.getGrado() == null ? null : f.getGrado().intValue(),
-                f.getCreadoEn());
+                f.getCreadoEn(),
+                preguntas.stream()
+                        .map(p -> new PreguntaResponse(p.getId(), p.getOrden(), p.getEnunciado(),
+                                p.getTipoRespuesta()))
+                        .toList());
     }
 }

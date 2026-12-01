@@ -104,6 +104,51 @@ describe("Enviar páginas al catálogo", () => {
     expect(await screen.findByRole("status")).toHaveTextContent("Escribe");
   });
 
+  it("convierte lo seleccionado en una pregunta y la quita del texto", async () => {
+    api.obtenerTextoLibro.mockResolvedValue({
+      desde: 8, hasta: 8, totalPaginas: 82, texto: "Mi conejo salta.\n¿Cómo se llama?", aviso: "",
+    });
+    api.guardarFragmento.mockResolvedValue({ id: 3, titulo: "Conejo" });
+    mostrar();
+    await sacar("8");
+    const texto = await screen.findByLabelText(/Revisa el texto/);
+
+    texto.setSelectionRange(texto.value.indexOf("¿"), texto.value.length);
+    await userEvent.click(screen.getByRole("button", { name: "Convertir en pregunta" }));
+
+    expect(texto).toHaveValue("Mi conejo salta.");
+    expect(screen.getByLabelText("Pregunta 1")).toHaveValue("¿Cómo se llama?");
+
+    await userEvent.selectOptions(screen.getByLabelText("Cómo responde la pregunta 1"), "audio");
+    await userEvent.type(screen.getByLabelText("Título"), "Conejo");
+    await userEvent.click(screen.getByRole("button", { name: "Guardar en mi catálogo" }));
+
+    expect(api.guardarFragmento).toHaveBeenCalledWith(
+      expect.objectContaining({
+        texto: "Mi conejo salta.",
+        preguntas: [{ enunciado: "¿Cómo se llama?", tipoRespuesta: "audio" }],
+      })
+    );
+  });
+
+  it("pide seleccionar antes de convertir y no guarda preguntas vacías", async () => {
+    mostrar();
+    await sacar("18");
+    await screen.findByLabelText(/Revisa el texto/).then((t) => t.setSelectionRange(0, 0));
+
+    await userEvent.click(screen.getByRole("button", { name: "Convertir en pregunta" }));
+    expect(screen.getByText(/Primero selecciona con el mouse/)).toBeInTheDocument();
+
+    await userEvent.click(screen.getByRole("button", { name: "Agregar pregunta" }));
+    await userEvent.type(screen.getByLabelText("Título"), "T");
+    await userEvent.click(screen.getByRole("button", { name: "Guardar en mi catálogo" }));
+    expect(screen.getByText(/Hay una pregunta vacía/)).toBeInTheDocument();
+    expect(api.guardarFragmento).not.toHaveBeenCalled();
+
+    await userEvent.click(screen.getByRole("button", { name: "Quitar la pregunta 1" }));
+    expect(screen.queryByLabelText("Pregunta 1")).not.toBeInTheDocument();
+  });
+
   it("exige un título antes de guardar", async () => {
     mostrar();
     await sacar("18");

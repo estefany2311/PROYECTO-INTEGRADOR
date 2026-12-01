@@ -1,11 +1,14 @@
 package com.proyecto.usuario.docente.dto;
 
+import jakarta.validation.Valid;
 import jakarta.validation.constraints.Max;
 import jakarta.validation.constraints.Min;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.Pattern;
 import jakarta.validation.constraints.Size;
+
+import java.util.List;
 
 /** Biblioteca: fragmento que el docente revisó y quiere guardar en su catálogo. */
 public record FragmentoRequest(
@@ -32,6 +35,19 @@ public record FragmentoRequest(
         @NotBlank(message = "Elige el tipo de reto")
         @Pattern(regexp = "lectura|escritura|oralidad",
                 message = "El tipo de reto debe ser lectura, escritura u oralidad")
-        String tipoReto
+        String tipoReto,
+
+        // opcional: preguntas sobre el texto, separadas de él
+        @Valid
+        @Size(max = 10, message = "Puedes poner hasta 10 preguntas")
+        List<PreguntaRequest> preguntas
 ) {
+    public FragmentoRequest(Long libroId, Integer paginaDesde, Integer paginaHasta,
+                            String titulo, String texto, String tipoReto) {
+        this(libroId, paginaDesde, paginaHasta, titulo, texto, tipoReto, List.of());
+    }
+
+    public List<PreguntaRequest> preguntas() {
+        return preguntas == null ? List.of() : preguntas;
+    }
 }

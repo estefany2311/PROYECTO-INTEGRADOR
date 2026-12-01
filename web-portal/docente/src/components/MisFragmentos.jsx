@@ -88,6 +88,18 @@ export default function MisFragmentos() {
                 <details className="mb-2">
                   <summary>Ver texto</summary>
                   <p className="fragmento-texto">{f.texto}</p>
+                  {f.preguntas?.length > 0 && (
+                    <ol className="small mb-0 mt-2">
+                      {f.preguntas.map((p) => (
+                        <li key={p.id}>
+                          {p.enunciado}{" "}
+                          <span className="text-secondary">
+                            ({p.tipoRespuesta === "audio" ? "audio" : "escrito"})
+                          </span>
+                        </li>
+                      ))}
+                    </ol>
+                  )}
                 </details>
 
                 <div className="mt-auto d-flex flex-wrap gap-2">

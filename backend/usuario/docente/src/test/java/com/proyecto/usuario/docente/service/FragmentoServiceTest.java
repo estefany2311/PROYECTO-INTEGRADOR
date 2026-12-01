@@ -31,6 +31,7 @@ class FragmentoServiceTest {
     @Mock FragmentoDocenteRepository fragmentoRepository;
     @Mock LibroRepository libroRepository;
     @Mock com.proyecto.usuario.docente.repository.AsignacionRepository asignacionRepository;
+    @Mock com.proyecto.usuario.docente.repository.FragmentoPreguntaRepository preguntaRepository;
     @InjectMocks FragmentoService service;
 
     private static final LibroResponse LIBRO =
@@ -136,5 +137,24 @@ class FragmentoServiceTest {
     void unTipoDeRetoDesconocidoSeRechaza() {
         assertThrows(ReglaNegocioException.class,
                 () -> FragmentoService.validarAsignable("dibujo", "El sol."));
+    }
+
+    @Test
+    void guardaLasPreguntasEnOrdenYSeparadasDelTexto() {
+        when(libroRepository.listar(null)).thenReturn(List.of(LIBRO));
+        when(fragmentoRepository.save(any(FragmentoDocente.class))).thenAnswer(i -> i.getArgument(0));
+        when(preguntaRepository.saveAll(org.mockito.ArgumentMatchers.anyList()))
+                .thenAnswer(i -> i.getArgument(0));
+
+        FragmentoResponse r = service.guardar(15L, new FragmentoRequest(1L, 8, 8, "Conejo",
+                "Mi conejo se llama Copito.", "lectura", List.of(
+                new com.proyecto.usuario.docente.dto.PreguntaRequest("  ¿Cómo se llama? ", "texto"),
+                new com.proyecto.usuario.docente.dto.PreguntaRequest("¿Dónde salta?", "audio"))));
+
+        assertEquals("Mi conejo se llama Copito.", r.texto());
+        assertEquals(2, r.preguntas().size());
+        assertEquals("¿Cómo se llama?", r.preguntas().get(0).enunciado());
+        assertEquals(2, r.preguntas().get(1).orden());
+        assertEquals("audio", r.preguntas().get(1).tipoRespuesta());
     }
 }

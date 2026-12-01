@@ -1,6 +1,7 @@
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { Link } from "react-router-dom";
 import { guardarFragmento, obtenerTextoLibro } from "../api";
+import EditorPreguntas, { MAXIMO_PREGUNTAS } from "./EditorPreguntas";
 import { MAXIMO_PALABRAS, contarPalabras, pasaDelMaximo } from "../palabras";
 
 // Biblioteca: del libro al catálogo en dos momentos: elegir las páginas y
@@ -37,10 +38,50 @@ export default function EnviarAlCatalogo({ libroId, onCerrar }) {
   const [ocupado, setOcupado] = useState(false);
   const [error, setError] = useState(null);
   const [guardado, setGuardado] = useState(null);
+  const [preguntas, setPreguntas] = useState([]);
+  const cajaTexto = useRef(null);
+  const siguienteClave = useRef(1);
 
   const palabras = contarPalabras(texto);
   const demasiadoLargo = pasaDelMaximo(tipoReto, texto);
   const seEscribe = tipoReto === "escritura";
+
+  const nuevaPregunta = (enunciado) => {
+    const clave = siguienteClave.current++;
+    setPreguntas((lista) => [...lista, { clave, enunciado, tipoRespuesta: "texto" }]);
+  };
+
+  const hayLugar = () => {
+    if (preguntas.length < MAXIMO_PREGUNTAS) return true;
+    setError(`Puedes poner hasta ${MAXIMO_PREGUNTAS} preguntas.`);
+    return false;
+  };
+
+  // lo seleccionado sale del texto y pasa a ser una pregunta
+  const convertirEnPregunta = () => {
+    const { selectionStart: inicio, selectionEnd: fin } = cajaTexto.current;
+    const seleccion = texto.slice(inicio, fin).replace(/\s+/g, " ").trim();
+    if (!seleccion) {
+      setError("Primero selecciona con el mouse la pregunta dentro del texto.");
+      return;
+    }
+    if (seleccion.length > 500) {
+      setError("La selección es muy larga: elige una sola pregunta.");
+      return;
+    }
+    if (!hayLugar()) return;
+    setError(null);
+    nuevaPregunta(seleccion);
+    setTexto(
+      (texto.slice(0, inicio) + texto.slice(fin)).replace(/\n{3,}/g, "\n\n").trim()
+    );
+  };
+
+  const agregarPregunta = () => {
+    if (!hayLugar()) return;
+    setError(null);
+    nuevaPregunta("");
+  };
 
   const sacarTexto = async (ev) => {
     ev.preventDefault();
@@ -58,6 +99,7 @@ export default function EnviarAlCatalogo({ libroId, onCerrar }) {
       const r = await obtenerTextoLibro(libroId, Number(desde), Number(ultima));
       setBorrador({ desde: r.desde, hasta: r.hasta, aviso: r.aviso });
       setTexto(r.texto);
+      setPreguntas([]);
     } catch (e) {
       setError(e.message);
     } finally {
@@ -79,6 +121,10 @@ export default function EnviarAlCatalogo({ libroId, onCerrar }) {
       setError(`El texto no puede superar los ${MAXIMO_TEXTO} caracteres. Recórtalo.`);
       return;
     }
+    if (preguntas.some((p) => !p.enunciado.trim())) {
+      setError("Hay una pregunta vacía: escríbela o quítala.");
+      return;
+    }
     if (demasiadoLargo) {
       setError(`El texto tiene ${palabras} palabras: el máximo es ${MAXIMO_PALABRAS}. Recórtalo.`);
       return;
@@ -93,11 +139,20 @@ export default function EnviarAlCatalogo({ libroId, onCerrar }) {
         titulo: titulo.trim(),
         texto: texto.trim(),
         tipoReto,
+        ...(preguntas.length > 0
+          ? {
+              preguntas: preguntas.map((p) => ({
+                enunciado: p.enunciado.trim(),
+                tipoRespuesta: p.tipoRespuesta,
+              })),
+            }
+          : {}),
       });
       setGuardado(fragmento.titulo);
       setBorrador(null);
       setTexto("");
       setTitulo("");
+      setPreguntas([]);
     } catch (e) {
       setError(e.message);
     } finally {
@@ -174,6 +229,7 @@ export default function EnviarAlCatalogo({ libroId, onCerrar }) {
           </label>
           <textarea
             id="texto-fragmento"
+            ref={cajaTexto}
             className="form-control"
             rows="9"
             value={texto}
@@ -185,6 +241,35 @@ export default function EnviarAlCatalogo({ libroId, onCerrar }) {
               : `${palabras} de ${MAXIMO_PALABRAS} palabras`}
             {demasiadoLargo ? ": recorta el texto para poder guardarlo" : ""}
           </div>
+
+          <fieldset className="mt-3">
+            <legend className="form-label fw-semibold fs-6 mb-1">
+              Preguntas <span className="text-secondary fw-normal">(opcional)</span>
+            </legend>
+            <div className="form-text mb-2">
+              Selecciona una pregunta en el texto y conviértela: así no queda dentro de lo que
+              el alumno lee.
+            </div>
+            <div className="d-flex flex-wrap gap-2">
+              <button
+                type="button"
+                className="btn btn-sm btn-outline-primary rounded-pill"
+                onClick={convertirEnPregunta}
+              >
+                <i className="bi bi-scissors me-1" aria-hidden="true" />
+                Convertir en pregunta
+              </button>
+              <button
+                type="button"
+                className="btn btn-sm btn-outline-secondary rounded-pill"
+                onClick={agregarPregunta}
+              >
+                <i className="bi bi-plus-lg me-1" aria-hidden="true" />
+                Agregar pregunta
+              </button>
+            </div>
+            <EditorPreguntas preguntas={preguntas} onCambiar={setPreguntas} />
+          </fieldset>
 
           <div className="row g-2 mt-1">
             <div className="col-md-8">

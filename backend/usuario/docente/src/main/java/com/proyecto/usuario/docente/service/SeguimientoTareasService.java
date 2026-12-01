@@ -51,11 +51,14 @@ public class SeguimientoTareasService {
     private final AulaRepository aulaRepository;
     private final LecturaRepository lecturaRepository;
     private final FragmentoDocenteRepository fragmentoRepository;
+    private final ResumenPreguntas resumenPreguntas;
 
     public SeguimientoTareasService(AsignacionRepository asignacionRepository,
                                     AulaRepository aulaRepository,
                                     LecturaRepository lecturaRepository,
-                                    FragmentoDocenteRepository fragmentoRepository) {
+                                    FragmentoDocenteRepository fragmentoRepository,
+                                    ResumenPreguntas resumenPreguntas) {
+        this.resumenPreguntas = resumenPreguntas;
         this.fragmentoRepository = fragmentoRepository;
         this.asignacionRepository = asignacionRepository;
         this.aulaRepository = aulaRepository;
@@ -85,8 +88,15 @@ public class SeguimientoTareasService {
                 .findAllById(idsFragmento).stream()
                 .collect(Collectors.toMap(FragmentoDocente::getId, FragmentoDocente::getTitulo));
 
+        Map<Long, ResumenPreguntas.Resumen> preguntas = resumenPreguntas.de(asignaciones);
+
         List<TareaSeguimientoResponse> todas = asignaciones.stream()
-                .map(asignacion -> aTarea(asignacion, titulo(asignacion, lecturas, fragmentos), hoy))
+                .map(asignacion -> {
+                    var tarea = aTarea(asignacion, titulo(asignacion, lecturas, fragmentos), hoy);
+                    var resumen = preguntas.get(asignacion.getId());
+                    return resumen == null ? tarea
+                            : tarea.conPreguntas(resumen.total(), resumen.respondidas(), resumen.nota());
+                })
                 .sorted(Comparator
                         .comparingInt((TareaSeguimientoResponse t) -> ORDEN_ESTADOS.indexOf(t.estado()))
                         .thenComparing(TareaSeguimientoResponse::fechaLimite,

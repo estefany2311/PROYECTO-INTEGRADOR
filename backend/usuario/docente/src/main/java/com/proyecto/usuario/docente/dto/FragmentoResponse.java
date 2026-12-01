@@ -1,6 +1,7 @@
 package com.proyecto.usuario.docente.dto;
 
 import java.time.LocalDateTime;
+import java.util.List;
 
 /** Biblioteca: un fragmento del catálogo propio del docente. */
 public record FragmentoResponse(
@@ -13,6 +14,7 @@ public record FragmentoResponse(
         String texto,
         String tipoReto,
         Integer grado,
-        LocalDateTime creadoEn
+        LocalDateTime creadoEn,
+        List<PreguntaResponse> preguntas
 ) {
 }

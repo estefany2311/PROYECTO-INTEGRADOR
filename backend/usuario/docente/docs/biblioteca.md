@@ -62,3 +62,44 @@ La regla `chk_asignacion_origen` exige exactamente uno de los dos.
 
 Mostrar solo fragmentos con `activo = true`. Un fragmento puede asignarse a un
 alumno de otro grado: el grado del fragmento es el del libro.
+
+## Preguntas de un fragmento
+
+El docente separa las preguntas del texto (botón **Convertir en pregunta** o
+**Agregar pregunta**), hasta 10. Cada una se responde escribiendo (`texto`) o con
+audio (`audio`). El texto del fragmento ya no las incluye, así que la lectura se
+compara solo con él.
+
+### Lo que usa la app del alumno (este backend, puerto 8081)
+
+Con `Authorization: Bearer <token del alumno>`. `asignacionId` es la fila de
+`asignacion` del fragmento.
+
+| Método y ruta (`/api/estudiante/asignaciones/{asignacionId}/preguntas`) | Qué hace |
+|---|---|
+| `GET` | `{asignacionId, titulo, alumno, fechaLimite, abierta, motivoCierre, preguntas: [{preguntaId, orden, enunciado, tipoRespuesta, respuestaTexto, tieneAudio, enviadaEn}], nota, comentario}`. Lista vacía si no hay preguntas |
+| `PUT /{preguntaId}/texto` con `{"texto"}` | Responde o corrige (hasta 2000 caracteres) |
+| `POST /{preguntaId}/audio` (multipart, campo `audio`) | Responde o corrige con un **WAV** de hasta 5 MB |
+| `GET /{preguntaId}/audio` | El audio que envió |
+
+- `409` cuando está cerrada: pasó la fecha límite (se admite hasta el final de
+  ese día, hora de Perú) o el docente ya calificó. Sin fecha límite, solo la
+  cierra la calificación.
+- Responder las preguntas **no** marca la tarea como entregada: eso sigue siendo
+  `POST /api/estudiante/asignaciones/{asignacionId}/entregar`.
+- Cuenta la hora en que la respuesta llega al servidor (importa en el envío sin
+  conexión).
+
+### Docente
+
+En **Tareas**, **Ver respuestas** muestra lo respondido y permite poner **una
+nota de 0 a 20** con comentario para todas las preguntas. No usa IA ni da puntos o
+estrellas, y no se puede calificar si el alumno no respondió y todavía tiene plazo.
+Rutas: `GET .../asignaciones/{id}/preguntas`, `GET .../preguntas/{preguntaId}/audio`
+y `PUT .../calificacion-preguntas`.
+
+Tablas (V25): `fragmento_pregunta`, `respuesta_pregunta`, `calificacion_preguntas`.
+Los audios se guardan en `~/plataforma-educativa/respuestas`
+(`app.respuestas.directorio`) del equipo que ejecuta este backend.
+
+Todavía no hay opción para ampliar la fecha límite de una tarea ya asignada.
