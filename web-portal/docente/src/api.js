@@ -153,6 +153,28 @@ export const obtenerPdfLibro = async (libroId) => {
   return res.blob();
 };
 
+// descarga un archivo con el token y lo entrega como blob
+const descargar = async (ruta, mensajeDeError) => {
+  const res = await llamar(ruta);
+  if (!res.ok) {
+    const datos = await res.json().catch(() => null);
+    throw new Error(datos?.mensaje || mensajeDeError);
+  }
+  return res.blob();
+};
+
+// Biblioteca: una hoja como imagen, la vista previa de un recorte y una imagen
+// ya guardada. Las medidas del recorte son fracciones de la hoja (0 a 1).
+export const obtenerHojaLibro = (libroId, pagina) =>
+  descargar(`/api/docente/libros/${libroId}/paginas/${pagina}/imagen`, "No se pudo mostrar la hoja");
+export const obtenerRecorte = (libroId, pagina, { x, y, ancho, alto }) =>
+  descargar(
+    `/api/docente/libros/${libroId}/paginas/${pagina}/recorte?${new URLSearchParams({ x, y, ancho, alto })}`,
+    "No se pudo recortar la imagen"
+  );
+export const obtenerImagenFragmento = (fragmentoId, imagenId) =>
+  descargar(`/api/docente/fragmentos/${fragmentoId}/imagenes/${imagenId}`, "No se pudo cargar la imagen");
+
 // Biblioteca: borrador del texto de unas páginas (máximo 10).
 export const obtenerTextoLibro = (libroId, desde, hasta) =>
   pedir(`/api/docente/libros/${libroId}/texto?desde=${desde}&hasta=${hasta}`);

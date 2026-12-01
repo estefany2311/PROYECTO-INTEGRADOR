@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
 import { eliminarFragmento, listarFragmentos } from "../api";
 import AsignarFragmento from "./AsignarFragmento";
+import ImagenesFragmento from "./ImagenesFragmento";
 
 // Catálogo: los fragmentos que este docente guardó desde la Biblioteca.
 const paginas = (f) =>
@@ -15,6 +16,8 @@ export default function MisFragmentos() {
   const [porEliminar, setPorEliminar] = useState(null); // id que pide confirmación
   const [asignando, setAsignando] = useState(null); // fragmento que se asigna
   const [mensaje, setMensaje] = useState(null);
+  // las imágenes solo se descargan cuando se abre el texto
+  const [vistos, setVistos] = useState({});
 
   useEffect(() => {
     let vigente = true;
@@ -83,9 +86,20 @@ export default function MisFragmentos() {
                 <div className="d-flex flex-wrap gap-2 mb-2">
                   {f.grado && <span className="insignia">{f.grado}.º grado</span>}
                   <span className="tag tag-neutro">{f.tipoReto}</span>
+                  {f.imagenes?.length > 0 && (
+                    <span className="tag tag-neutro">
+                      {f.imagenes.length} {f.imagenes.length === 1 ? "imagen" : "imágenes"}
+                    </span>
+                  )}
                 </div>
-                <details className="mb-2">
+                <details
+                  className="mb-2"
+                  onToggle={(ev) => {
+                    if (ev.currentTarget.open) setVistos((v) => ({ ...v, [f.id]: true }));
+                  }}
+                >
                   <summary>Ver texto</summary>
+                  {vistos[f.id] && f.imagenes?.length > 0 && <ImagenesFragmento fragmento={f} />}
                   <p className="fragmento-texto">{f.texto}</p>
                   {f.preguntas?.length > 0 && (
                     <ol className="small mb-0 mt-2">

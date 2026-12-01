@@ -2,6 +2,11 @@ package com.proyecto.usuario.docente.service;
 
 import com.proyecto.usuario.docente.dto.FragmentoRequest;
 import com.proyecto.usuario.docente.dto.FragmentoResponse;
+import com.proyecto.usuario.docente.almacen.ImagenesDeLibro;
+import com.proyecto.usuario.docente.dto.ImagenRequest;
+import com.proyecto.usuario.docente.dto.ImagenResponse;
+import com.proyecto.usuario.docente.model.FragmentoImagen;
+import com.proyecto.usuario.docente.repository.FragmentoImagenRepository;
 import com.proyecto.usuario.docente.dto.LibroResponse;
 import com.proyecto.usuario.docente.exception.ReglaNegocioException;
 import com.proyecto.usuario.docente.dto.PreguntaRequest;
@@ -35,10 +40,17 @@ public class FragmentoService {
     private final AsignacionRepository asignacionRepository;
     private final FragmentoPreguntaRepository preguntaRepository;
 
+    private final FragmentoImagenRepository imagenRepository;
+    private final BibliotecaService biblioteca;
+
     public FragmentoService(FragmentoDocenteRepository fragmentoRepository,
                             LibroRepository libroRepository,
                             AsignacionRepository asignacionRepository,
-                            FragmentoPreguntaRepository preguntaRepository) {
+                            FragmentoPreguntaRepository preguntaRepository,
+                            FragmentoImagenRepository imagenRepository,
+                            BibliotecaService biblioteca) {
+        this.imagenRepository = imagenRepository;
+        this.biblioteca = biblioteca;
         this.preguntaRepository = preguntaRepository;
         this.asignacionRepository = asignacionRepository;
         this.fragmentoRepository = fragmentoRepository;
@@ -62,6 +74,12 @@ public class FragmentoService {
                     HttpStatus.BAD_REQUEST);
         }
 
+        // los recortes salen del libro, antes de guardar nada: si uno falla, no queda a medias
+        List<ImagenesDeLibro.Imagen> recortes = req.imagenes().stream()
+                .map(i -> biblioteca.recorte(libro.id(), i.pagina(),
+                        i.x(), i.y(), i.ancho(), i.alto()))
+                .toList();
+
         FragmentoDocente fragmento = new FragmentoDocente(docenteId, libro.id(), libro.titulo(),
                 req.paginaDesde(), req.paginaHasta(), req.titulo().trim(), req.texto().trim(),
                 req.tipoReto(), libro.grado().shortValue());
@@ -76,7 +94,17 @@ public class FragmentoService {
         if (!preguntas.isEmpty()) {
             preguntas = preguntaRepository.saveAll(preguntas);
         }
-        return respuesta(guardado, preguntas);
+        List<ImagenResponse> imagenes = new ArrayList<>();
+        for (int i = 0; i < recortes.size(); i++) {
+            ImagenRequest pedida = req.imagenes().get(i);
+            ImagenesDeLibro.Imagen recorte = recortes.get(i);
+            FragmentoImagen imagen = imagenRepository.save(new FragmentoImagen(guardado.getId(),
+                    (short) (i + 1), pedida.pagina(), pedida.tamano(),
+                    recorte.ancho(), recorte.alto(), recorte.jpeg()));
+            imagenes.add(new ImagenResponse(imagen.getId(), imagen.getOrden(), imagen.getPagina(),
+                    imagen.getTamano(), imagen.getAncho(), imagen.getAlto()));
+        }
+        return respuesta(guardado, preguntas, imagenes);
     }
 
     @Transactional(readOnly = true)
@@ -90,8 +118,18 @@ public class FragmentoService {
                                 fragmentos.stream().map(FragmentoDocente::getId).toList())
                         .stream()
                         .collect(Collectors.groupingBy(FragmentoPregunta::getFragmentoId));
+        // de las imágenes solo los datos: el archivo se pide aparte
+        Map<Long, List<ImagenResponse>> imagenes = fragmentos.isEmpty() ? Map.of()
+                : imagenRepository
+                        .findByFragmentoIdInOrderByOrdenAsc(
+                                fragmentos.stream().map(FragmentoDocente::getId).toList())
+                        .stream()
+                        .collect(Collectors.groupingBy(FragmentoImagenRepository.Resumen::getFragmentoId,
+                                Collectors.mapping(ImagenesFragmentoService::datos,
+                                        Collectors.toList())));
         return fragmentos.stream()
-                .map(f -> respuesta(f, preguntas.getOrDefault(f.getId(), List.of())))
+                .map(f -> respuesta(f, preguntas.getOrDefault(f.getId(), List.of()),
+                        imagenes.getOrDefault(f.getId(), List.of())))
                 .toList();
     }
 
@@ -117,7 +155,8 @@ public class FragmentoService {
         }
     }
 
-    private static FragmentoResponse respuesta(FragmentoDocente f, List<FragmentoPregunta> preguntas) {
+    private static FragmentoResponse respuesta(FragmentoDocente f, List<FragmentoPregunta> preguntas,
+                                               List<ImagenResponse> imagenes) {
         return new FragmentoResponse(f.getId(), f.getLibroId(), f.getLibroTitulo(),
                 f.getPaginaDesde(), f.getPaginaHasta(), f.getTitulo(), f.getTexto(),
                 f.getTipoReto(), f.getGrado() == null ? null : f.getGrado().intValue(),
@@ -125,6 +164,7 @@ public class FragmentoService {
                 preguntas.stream()
                         .map(p -> new PreguntaResponse(p.getId(), p.getOrden(), p.getEnunciado(),
                                 p.getTipoRespuesta()))
-                        .toList());
+                        .toList(),
+                imagenes);
     }
 }

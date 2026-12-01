@@ -2,6 +2,7 @@ import { useRef, useState } from "react";
 import { Link } from "react-router-dom";
 import { guardarFragmento, obtenerTextoLibro } from "../api";
 import EditorPreguntas, { MAXIMO_PREGUNTAS } from "./EditorPreguntas";
+import RecortarImagenes from "./RecortarImagenes";
 import { contarPalabras, palabrasRecomendadas, superaRecomendado } from "../palabras";
 
 // Biblioteca: del libro al catálogo en dos momentos: elegir las páginas y
@@ -39,6 +40,7 @@ export default function EnviarAlCatalogo({ libroId, grado, onCerrar }) {
   const [error, setError] = useState(null);
   const [guardado, setGuardado] = useState(null);
   const [preguntas, setPreguntas] = useState([]);
+  const [imagenes, setImagenes] = useState([]);
   const cajaTexto = useRef(null);
   const siguienteClave = useRef(1);
 
@@ -100,6 +102,7 @@ export default function EnviarAlCatalogo({ libroId, grado, onCerrar }) {
       setBorrador({ desde: r.desde, hasta: r.hasta, aviso: r.aviso });
       setTexto(r.texto);
       setPreguntas([]);
+      setImagenes([]);
     } catch (e) {
       setError(e.message);
     } finally {
@@ -143,12 +146,20 @@ export default function EnviarAlCatalogo({ libroId, grado, onCerrar }) {
               })),
             }
           : {}),
+        ...(imagenes.length > 0
+          ? {
+              imagenes: imagenes.map(({ pagina, x, y, ancho, alto, tamano }) => ({
+                pagina, x, y, ancho, alto, tamano,
+              })),
+            }
+          : {}),
       });
       setGuardado(fragmento.titulo);
       setBorrador(null);
       setTexto("");
       setTitulo("");
       setPreguntas([]);
+      setImagenes([]);
     } catch (e) {
       setError(e.message);
     } finally {
@@ -217,6 +228,15 @@ export default function EnviarAlCatalogo({ libroId, grado, onCerrar }) {
       {borrador && (
         <form className="mt-3" onSubmit={guardar} noValidate>
           {borrador.aviso && <div className="alert alert-warning">{borrador.aviso}</div>}
+
+          {/* van antes del texto porque así las verá el alumno */}
+          <RecortarImagenes
+            key={`${borrador.desde}-${borrador.hasta}`}
+            libroId={libroId}
+            paginaInicial={borrador.desde}
+            imagenes={imagenes}
+            onCambiar={setImagenes}
+          />
 
           <label htmlFor="texto-fragmento" className="form-label fw-semibold">
             {seEscribe

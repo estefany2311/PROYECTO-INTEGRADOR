@@ -15,6 +15,7 @@ public record FragmentoResponse(
         String tipoReto,
         Integer grado,
         LocalDateTime creadoEn,
-        List<PreguntaResponse> preguntas
+        List<PreguntaResponse> preguntas,
+        List<ImagenResponse> imagenes
 ) {
 }

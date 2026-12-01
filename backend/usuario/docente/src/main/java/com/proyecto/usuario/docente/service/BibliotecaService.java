@@ -2,6 +2,7 @@ package com.proyecto.usuario.docente.service;
 
 import com.proyecto.usuario.docente.almacen.AlmacenLibros;
 import com.proyecto.usuario.docente.almacen.ExtractorTexto;
+import com.proyecto.usuario.docente.almacen.ImagenesDeLibro;
 import com.proyecto.usuario.docente.dto.LibroResponse;
 import com.proyecto.usuario.docente.dto.TextoLibroResponse;
 import com.proyecto.usuario.docente.exception.ReglaNegocioException;
@@ -22,9 +23,14 @@ public class BibliotecaService {
 
     private final AlmacenLibros almacen;
     private final ExtractorTexto extractor;
+    private final ImagenesDeLibro imagenes;
+
+    // un recorte más chico que esto suele ser un clic sin querer
+    private static final double LADO_MINIMO = 0.02;
 
     public BibliotecaService(LibroRepository libroRepository, AlmacenLibros almacen,
-                             ExtractorTexto extractor) {
+                             ExtractorTexto extractor, ImagenesDeLibro imagenes) {
+        this.imagenes = imagenes;
         this.libroRepository = libroRepository;
         this.almacen = almacen;
         this.extractor = extractor;
@@ -59,6 +65,32 @@ public class BibliotecaService {
                 .orElseThrow(() -> new ReglaNegocioException(
                         "El libro no existe o no tiene PDF", HttpStatus.NOT_FOUND));
         return almacen.obtener(url);
+    }
+
+    /** Una hoja del libro como imagen, para marcar sobre ella lo que se recorta. */
+    public ImagenesDeLibro.Imagen hoja(Long libroId, int pagina) {
+        return imagenes.hoja(pdf(libroId), pagina);
+    }
+
+    /** La parte marcada de una hoja; las medidas son fracciones de la hoja (0 a 1). */
+    public ImagenesDeLibro.Imagen recorte(Long libroId, int pagina,
+                                          double x, double y, double ancho, double alto) {
+        validarRecorte(x, y, ancho, alto);
+        return imagenes.recorte(pdf(libroId), pagina, x, y, ancho, alto);
+    }
+
+    static void validarRecorte(double x, double y, double ancho, double alto) {
+        // con NaN todas las comparaciones fallan, por eso se pregunta en positivo
+        boolean dentro = x >= 0 && y >= 0 && ancho > 0 && alto > 0
+                && x + ancho <= 1.0001 && y + alto <= 1.0001;
+        if (!dentro) {
+            throw new ReglaNegocioException(
+                    "El recorte se sale de la hoja: márcalo otra vez", HttpStatus.BAD_REQUEST);
+        }
+        if (ancho < LADO_MINIMO || alto < LADO_MINIMO) {
+            throw new ReglaNegocioException(
+                    "El recorte es muy pequeño: marca una parte más grande", HttpStatus.BAD_REQUEST);
+        }
     }
 
     public List<LibroResponse> libros(Integer grado) {

@@ -40,8 +40,19 @@ public record FragmentoRequest(
         // opcional: preguntas sobre el texto, separadas de él
         @Valid
         @Size(max = 10, message = "Puedes poner hasta 10 preguntas")
-        List<PreguntaRequest> preguntas
+        List<PreguntaRequest> preguntas,
+
+        // opcional: imágenes recortadas del libro, que salen junto con el texto
+        @Valid
+        @Size(max = 5, message = "Puedes poner hasta 5 imágenes")
+        List<@NotNull ImagenRequest> imagenes
 ) {
+    public FragmentoRequest(Long libroId, Integer paginaDesde, Integer paginaHasta,
+                            String titulo, String texto, String tipoReto,
+                            List<PreguntaRequest> preguntas) {
+        this(libroId, paginaDesde, paginaHasta, titulo, texto, tipoReto, preguntas, List.of());
+    }
+
     public FragmentoRequest(Long libroId, Integer paginaDesde, Integer paginaHasta,
                             String titulo, String texto, String tipoReto) {
         this(libroId, paginaDesde, paginaHasta, titulo, texto, tipoReto, List.of());
@@ -49,5 +60,9 @@ public record FragmentoRequest(
 
     public List<PreguntaRequest> preguntas() {
         return preguntas == null ? List.of() : preguntas;
+    }
+
+    public List<ImagenRequest> imagenes() {
+        return imagenes == null ? List.of() : imagenes;
     }
 }

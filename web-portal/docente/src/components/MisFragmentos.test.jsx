@@ -31,6 +31,25 @@ describe("Mis fragmentos", () => {
     expect(screen.getByText("El sol brilla.")).toBeInTheDocument();
   });
 
+  it("las imágenes se descargan al abrir el texto, con el tamaño elegido", async () => {
+    URL.createObjectURL = vi.fn(() => "blob:imagen");
+    URL.revokeObjectURL = vi.fn();
+    api.listarFragmentos.mockResolvedValue([
+      { ...FRAGMENTO, imagenes: [{ id: 3, orden: 1, tamano: "pequena" }] },
+    ]);
+    api.obtenerImagenFragmento.mockResolvedValue(new Blob(["jpg"]));
+    mostrar();
+
+    expect(await screen.findByText("1 imagen")).toBeInTheDocument();
+    expect(api.obtenerImagenFragmento).not.toHaveBeenCalled();
+    await userEvent.click(screen.getByText("Ver texto"));
+
+    const imagen = await screen.findByRole("img", { name: "Imagen 1" });
+    expect(api.obtenerImagenFragmento).toHaveBeenCalledWith(7, 3);
+    expect(imagen).toHaveClass("imagen-pequena");
+    expect(imagen).toHaveAttribute("src", "blob:imagen");
+  });
+
   it("avisa cuando no hay ninguno", async () => {
     api.listarFragmentos.mockResolvedValue([]);
     mostrar();

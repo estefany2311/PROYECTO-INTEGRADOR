@@ -90,6 +90,107 @@
   white-space: pre-line;
 }
 
+/* recortar imágenes de una hoja */
+.imagenes-lista {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 14px;
+  margin: 0 0 10px;
+  padding: 0;
+  list-style: none;
+}
+
+.imagenes-lista li {
+  display: grid;
+  gap: 8px;
+  align-content: start;
+}
+
+.imagen-miniatura {
+  max-width: 220px;
+  max-height: 160px;
+  border: 1px solid var(--borde);
+  border-radius: 10px;
+}
+
+.recortador {
+  padding: 12px;
+  border: 1px solid var(--borde);
+  border-radius: 14px;
+}
+
+.recortador-pagina {
+  width: 90px;
+}
+
+.recortador-lienzo {
+  position: relative;
+  display: inline-block;
+  max-width: 100%;
+  overflow: hidden;
+  cursor: crosshair;
+  user-select: none;
+}
+
+.recortador-lienzo img {
+  display: block;
+  width: 600px;
+  max-width: 100%;
+  height: auto;
+}
+
+.recortador-marca {
+  position: absolute;
+  border: 2px dashed #d9480f;
+  background: rgba(217, 72, 15, 0.15);
+  pointer-events: none;
+}
+
+.recortador-cuerpo {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  gap: 16px;
+}
+
+.recortador-cuerpo > div:first-child {
+  max-width: 100%;
+}
+
+/* acompaña mientras se baja por la hoja */
+.recortador-vista {
+  position: sticky;
+  top: 90px;
+  flex: 1 1 240px;
+}
+
+.recortador-vista img {
+  max-width: min(100%, 420px);
+  max-height: 320px;
+  border: 1px solid var(--borde);
+  border-radius: 10px;
+}
+
+/* imágenes guardadas, con el ancho que eligió el docente */
+.imagen-fragmento {
+  display: block;
+  height: auto;
+  margin: 8px auto 0;
+  border-radius: 8px;
+}
+
+.imagen-pequena {
+  width: 40%;
+}
+
+.imagen-mediana {
+  width: 70%;
+}
+
+.imagen-grande {
+  width: 100%;
+}
+
 /* preguntas del fragmento y respuestas del alumno */
 .preguntas-editor,
 .respuestas-lista {

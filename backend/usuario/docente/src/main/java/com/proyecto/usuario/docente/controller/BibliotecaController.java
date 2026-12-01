@@ -1,5 +1,6 @@
 package com.proyecto.usuario.docente.controller;
 
+import com.proyecto.usuario.docente.almacen.ImagenesDeLibro;
 import com.proyecto.usuario.docente.dto.LibroResponse;
 import com.proyecto.usuario.docente.dto.TextoLibroResponse;
 import com.proyecto.usuario.docente.service.BibliotecaService;
@@ -49,6 +50,33 @@ public class BibliotecaController {
                                     @RequestParam int desde,
                                     @RequestParam int hasta) {
         return service.texto(libroId, desde, hasta);
+    }
+
+    @GetMapping("/{libroId}/paginas/{pagina}/imagen")
+    @Operation(summary = "Una hoja del libro como imagen, para marcar lo que se recorta")
+    public ResponseEntity<byte[]> hoja(@RequestHeader("X-Docente-Id") Long docenteId,
+                                       @PathVariable Long libroId,
+                                       @PathVariable int pagina) {
+        return imagen(service.hoja(libroId, pagina));
+    }
+
+    @GetMapping("/{libroId}/paginas/{pagina}/recorte")
+    @Operation(summary = "Vista previa de un recorte (x, y, ancho, alto: fracciones de la hoja)")
+    public ResponseEntity<byte[]> recorte(@RequestHeader("X-Docente-Id") Long docenteId,
+                                          @PathVariable Long libroId,
+                                          @PathVariable int pagina,
+                                          @RequestParam double x,
+                                          @RequestParam double y,
+                                          @RequestParam double ancho,
+                                          @RequestParam double alto) {
+        return imagen(service.recorte(libroId, pagina, x, y, ancho, alto));
+    }
+
+    private static ResponseEntity<byte[]> imagen(ImagenesDeLibro.Imagen imagen) {
+        return ResponseEntity.ok()
+                .contentType(MediaType.IMAGE_JPEG)
+                .cacheControl(CacheControl.maxAge(Duration.ofHours(1)).cachePrivate())
+                .body(imagen.jpeg());
     }
 
     // el PDF se entrega "inline": se lee en el portal en lugar de descargarse

@@ -32,6 +32,8 @@ class FragmentoServiceTest {
     @Mock LibroRepository libroRepository;
     @Mock com.proyecto.usuario.docente.repository.AsignacionRepository asignacionRepository;
     @Mock com.proyecto.usuario.docente.repository.FragmentoPreguntaRepository preguntaRepository;
+    @Mock com.proyecto.usuario.docente.repository.FragmentoImagenRepository imagenRepository;
+    @Mock BibliotecaService biblioteca;
     @InjectMocks FragmentoService service;
 
     private static final LibroResponse LIBRO =
@@ -142,5 +144,52 @@ class FragmentoServiceTest {
         assertEquals("¿Cómo se llama?", r.preguntas().get(0).enunciado());
         assertEquals(2, r.preguntas().get(1).orden());
         assertEquals("audio", r.preguntas().get(1).tipoRespuesta());
+    }
+
+    private static FragmentoRequest conImagenes(
+            com.proyecto.usuario.docente.dto.ImagenRequest... imagenes) {
+        return new FragmentoRequest(1L, 8, 8, "Conejo", "Mi conejo.", "lectura",
+                List.of(), List.of(imagenes));
+    }
+
+    private static com.proyecto.usuario.docente.dto.ImagenRequest imagen(int pagina, String tamano) {
+        return new com.proyecto.usuario.docente.dto.ImagenRequest(pagina, 0.1, 0.2, 0.5, 0.3, tamano);
+    }
+
+    @Test
+    void recortaDelLibroYGuardaLasImagenesEnOrden() {
+        when(libroRepository.listar(null)).thenReturn(List.of(LIBRO));
+        when(fragmentoRepository.save(any(FragmentoDocente.class))).thenAnswer(i -> i.getArgument(0));
+        when(biblioteca.recorte(org.mockito.ArgumentMatchers.eq(1L),
+                org.mockito.ArgumentMatchers.anyInt(), org.mockito.ArgumentMatchers.eq(0.1),
+                org.mockito.ArgumentMatchers.eq(0.2), org.mockito.ArgumentMatchers.eq(0.5),
+                org.mockito.ArgumentMatchers.eq(0.3)))
+                .thenReturn(new com.proyecto.usuario.docente.almacen.ImagenesDeLibro.Imagen(
+                        new byte[]{1, 2}, 400, 200));
+        when(imagenRepository.save(any())).thenAnswer(i -> i.getArgument(0));
+
+        FragmentoResponse r = service.guardar(15L,
+                conImagenes(imagen(8, "grande"), imagen(9, "pequena")));
+
+        assertEquals(2, r.imagenes().size());
+        assertEquals(1, r.imagenes().get(0).orden());
+        assertEquals("grande", r.imagenes().get(0).tamano());
+        assertEquals(9, r.imagenes().get(1).pagina());
+        assertEquals(400, r.imagenes().get(1).ancho());
+    }
+
+    @Test
+    void siUnRecorteFallaNoSeGuardaNada() {
+        when(libroRepository.listar(null)).thenReturn(List.of(LIBRO));
+        when(biblioteca.recorte(any(), org.mockito.ArgumentMatchers.anyInt(),
+                org.mockito.ArgumentMatchers.anyDouble(), org.mockito.ArgumentMatchers.anyDouble(),
+                org.mockito.ArgumentMatchers.anyDouble(), org.mockito.ArgumentMatchers.anyDouble()))
+                .thenThrow(new ReglaNegocioException("El recorte se sale de la hoja",
+                        HttpStatus.BAD_REQUEST));
+
+        assertThrows(ReglaNegocioException.class,
+                () -> service.guardar(15L, conImagenes(imagen(8, "mediana"))));
+        verify(fragmentoRepository, never()).save(any());
+        verify(imagenRepository, never()).save(any());
     }
 }

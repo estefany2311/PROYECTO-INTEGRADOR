@@ -1,4 +1,4 @@
-import { render, screen } from "@testing-library/react";
+import { fireEvent, render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { MemoryRouter } from "react-router-dom";
 import { describe, it, expect, vi, beforeEach } from "vitest";
@@ -101,6 +101,32 @@ describe("Enviar páginas al catálogo", () => {
     expect(screen.queryByText(/recomendado/)).not.toBeInTheDocument();
     await userEvent.selectOptions(screen.getByLabelText("Tipo de reto"), "escritura");
     expect(screen.queryByText(/recomendado/)).not.toBeInTheDocument();
+  });
+
+  it("guarda las imágenes recortadas junto con el texto", async () => {
+    URL.createObjectURL = vi.fn(() => "blob:imagen");
+    URL.revokeObjectURL = vi.fn();
+    api.obtenerHojaLibro.mockResolvedValue(new Blob(["hoja"]));
+    api.obtenerRecorte.mockResolvedValue(new Blob(["recorte"]));
+    api.guardarFragmento.mockResolvedValue({ id: 3, titulo: "Tarjetas" });
+    mostrar();
+    await sacar("18");
+
+    await userEvent.click(await screen.findByRole("button", { name: "Recortar imagen" }));
+    await screen.findByRole("img", { name: "Hoja 18" });
+    const lienzo = screen.getByTestId("lienzo-recorte");
+    lienzo.getBoundingClientRect = () => ({ left: 0, top: 0, width: 100, height: 100 });
+    fireEvent.mouseDown(lienzo, { button: 0, clientX: 10, clientY: 20 });
+    fireEvent.mouseUp(window, { clientX: 60, clientY: 80 });
+    await userEvent.click(await screen.findByRole("button", { name: "Usar esta imagen" }));
+    await userEvent.type(screen.getByLabelText("Título"), "Tarjetas");
+    await userEvent.click(screen.getByRole("button", { name: "Guardar en mi catálogo" }));
+
+    expect(api.guardarFragmento).toHaveBeenCalledWith(
+      expect.objectContaining({
+        imagenes: [{ pagina: 18, x: 0.1, y: 0.2, ancho: 0.5, alto: 0.6, tamano: "mediana" }],
+      })
+    );
   });
 
   it("exige un título antes de guardar", async () => {

@@ -39,7 +39,8 @@ class BibliotecaControllerTest {
         almacen = mock(AlmacenLibros.class);
         mvc = MockMvcBuilders
                 .standaloneSetup(new BibliotecaController(new BibliotecaService(repositorio, almacen,
-                        new com.proyecto.usuario.docente.almacen.ExtractorTexto())))
+                        new com.proyecto.usuario.docente.almacen.ExtractorTexto(),
+                        new com.proyecto.usuario.docente.almacen.ImagenesDeLibro())))
                 .setControllerAdvice(new ManejadorErrores())
                 .build();
     }

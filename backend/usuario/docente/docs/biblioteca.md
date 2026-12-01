@@ -105,3 +105,36 @@ Los audios se guardan en `~/plataforma-educativa/respuestas`
 (`app.respuestas.directorio`) del equipo que ejecuta este backend.
 
 Todavía no hay opción para ampliar la fecha límite de una tarea ya asignada.
+
+## Imágenes de un fragmento
+
+En **Recortar imagen** el docente ve una hoja del libro y encierra un dibujo con
+el mouse. Puede poner hasta 5, cada una `pequena`, `mediana` o `grande`. Van
+**junto con el texto, arriba de él**, no unidas a una pregunta. El texto sigue
+siendo obligatorio y es lo único que se compara con la lectura.
+
+- El recorte lo hace este backend a partir del PDF: no se pueden subir fotos.
+  Sale en JPEG de hasta 1000 px de ancho.
+- Algunas hojas traen dibujos en JPEG2000; se leen con `jai-imageio-jpeg2000`
+  (licencia JJ2000, distinta de la de Apache).
+- Se guardan en la base (`fragmento_imagen`, V26), así que se ven aunque cada
+  backend corra en una computadora distinta.
+
+Docente: `GET /api/docente/libros/{id}/paginas/{n}/imagen` (la hoja),
+`GET .../paginas/{n}/recorte?x=&y=&ancho=&alto=` (vista previa),
+`GET /api/docente/fragmentos/{id}/imagenes/{imagenId}`. Al guardar un fragmento
+se envía `imagenes: [{pagina, x, y, ancho, alto, tamano}]`; las medidas son
+fracciones de la hoja (0 a 1).
+
+### Lo que usa la app del alumno (puerto 8081)
+
+Con `Authorization: Bearer <token del alumno>`.
+
+| Método y ruta | Qué hace |
+|---|---|
+| `GET /api/estudiante/asignaciones/{asignacionId}/imagenes` | `[{id, orden, pagina, tamano, ancho, alto}]`, ordenadas. Lista vacía si no hay |
+| `GET /api/estudiante/asignaciones/{asignacionId}/imagenes/{id}` | La imagen (JPEG) |
+
+La app las muestra arriba del texto, en el orden de `orden`. Como referencia del
+tamaño, el portal usa 40 %, 70 % y 100 % del ancho. `ancho` y `alto` (en píxeles)
+sirven para reservar el espacio. Ampliar la imagen al tocarla le toca a la app.
