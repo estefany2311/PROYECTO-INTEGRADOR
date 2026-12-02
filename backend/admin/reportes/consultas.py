@@ -1,7 +1,14 @@
 """US-47 · T-264: consultas de agregación para los reportes consolidados.
 
-Las tablas evaluacion, estudiante y aula las crean los backends de Spring Boot
+Las tablas evidencia, nivel, estudiante y aula las crean los backends de Spring Boot
 (Flyway) en la base Neon compartida. Django solo las LEE con SQL.
+
+Las notas salen de las evidencias que el docente ya revisó, con la misma regla
+del dashboard docente (Evaluacion.java del módulo docente):
+- solo cuentan las evidencias aprobadas o corregidas (las pendientes y rechazadas no);
+- la nota es la que dejó el docente (calificacion_final) o, si no la cambió, la de la IA (puntaje_ia);
+- la competencia es el tipo de reto del nivel (lectura, escritura u oralidad);
+- la fecha es cuando se revisó (o cuando se envió, si no tiene fecha de revisión).
 
 Camino para saber el colegio de un alumno:
 estudiante.aula_id → aula.docente_id → colegio_docentes.docente_id → colegio_docentes.colegio_id
@@ -13,7 +20,20 @@ UMBRAL_VERDE = 75
 UMBRAL_AMARILLO = 50
 
 COMPETENCIAS = ['lectura', 'escritura', 'oralidad']
-TABLAS_NECESARIAS = ('evaluacion', 'estudiante', 'aula')
+TABLAS_NECESARIAS = ('evidencia', 'nivel', 'estudiante', 'aula')
+
+# Una fila por nota, con las mismas columnas que tenía la tabla evaluacion
+EVALUACIONES = """(
+        SELECT evi.id,
+               evi.estudiante_id,
+               n.tipo_reto AS competencia,
+               COALESCE(evi.calificacion_final, evi.puntaje_ia) AS puntaje,
+               COALESCE(evi.revisado_en, evi.creado_en) AS evaluado_en
+        FROM evidencia evi
+        JOIN nivel n ON n.id = evi.nivel_id
+        WHERE evi.estado_revision IN ('aprobada', 'corregida')
+          AND COALESCE(evi.calificacion_final, evi.puntaje_ia) IS NOT NULL
+    )"""
 
 
 def tablas_disponibles():
@@ -76,7 +96,7 @@ def promedio_por_competencia(colegio_id=None, aula_id=None, grado=None, desde=No
                ROUND(AVG(ev.puntaje)::numeric, 1) AS promedio,
                COUNT(*) AS evaluaciones,
                COUNT(DISTINCT ev.estudiante_id) AS alumnos
-        FROM evaluacion ev
+        FROM {EVALUACIONES} ev
         JOIN estudiante e ON e.id = ev.estudiante_id
         JOIN aula a ON a.id = e.aula_id
         LEFT JOIN colegio_docentes cd ON cd.docente_id = a.docente_id
@@ -106,7 +126,7 @@ def alumnos_por_semaforo(colegio_id=None, aula_id=None, grado=None, desde=None, 
         FROM estudiante e
         JOIN aula a ON a.id = e.aula_id
         LEFT JOIN colegio_docentes cd ON cd.docente_id = a.docente_id
-        LEFT JOIN evaluacion ev ON ev.estudiante_id = e.id{sql_periodo}
+        LEFT JOIN {EVALUACIONES} ev ON ev.estudiante_id = e.id{sql_periodo}
         WHERE {where}
         GROUP BY e.id
     """
@@ -154,7 +174,7 @@ def rendimiento_por_colegio(colegio_id=None, grado=None, desde=None, hasta=None)
         promedio_alumno AS (
             SELECT al.colegio_id, al.estudiante_id, AVG(ev.puntaje) AS promedio
             FROM alumnos al
-            LEFT JOIN evaluacion ev ON ev.estudiante_id = al.estudiante_id{sql_periodo}
+            LEFT JOIN {EVALUACIONES} ev ON ev.estudiante_id = al.estudiante_id{sql_periodo}
             GROUP BY al.colegio_id, al.estudiante_id
         ),
         por_competencia AS (
@@ -165,7 +185,7 @@ def rendimiento_por_colegio(colegio_id=None, grado=None, desde=None, hasta=None)
                    ROUND((AVG(ev.puntaje) FILTER (WHERE ev.competencia = 'escritura'))::numeric, 1) AS escritura,
                    ROUND((AVG(ev.puntaje) FILTER (WHERE ev.competencia = 'oralidad'))::numeric, 1) AS oralidad
             FROM alumnos al
-            LEFT JOIN evaluacion ev ON ev.estudiante_id = al.estudiante_id{sql_periodo}
+            LEFT JOIN {EVALUACIONES} ev ON ev.estudiante_id = al.estudiante_id{sql_periodo}
             GROUP BY al.colegio_id
         ),
         semaforo AS (
@@ -229,7 +249,7 @@ def rendimiento_por_aula(colegio_id, grado=None, desde=None, hasta=None):
         promedio_alumno AS (
             SELECT al.aula_id, al.estudiante_id, AVG(ev.puntaje) AS promedio
             FROM alumnos al
-            LEFT JOIN evaluacion ev ON ev.estudiante_id = al.estudiante_id{sql_periodo}
+            LEFT JOIN {EVALUACIONES} ev ON ev.estudiante_id = al.estudiante_id{sql_periodo}
             GROUP BY al.aula_id, al.estudiante_id
         ),
         por_competencia AS (
@@ -240,7 +260,7 @@ def rendimiento_por_aula(colegio_id, grado=None, desde=None, hasta=None):
                    ROUND((AVG(ev.puntaje) FILTER (WHERE ev.competencia = 'escritura'))::numeric, 1) AS escritura,
                    ROUND((AVG(ev.puntaje) FILTER (WHERE ev.competencia = 'oralidad'))::numeric, 1) AS oralidad
             FROM alumnos al
-            LEFT JOIN evaluacion ev ON ev.estudiante_id = al.estudiante_id{sql_periodo}
+            LEFT JOIN {EVALUACIONES} ev ON ev.estudiante_id = al.estudiante_id{sql_periodo}
             GROUP BY al.aula_id
         ),
         semaforo AS (
@@ -361,7 +381,7 @@ def desempeno_por_zona(agrupar='region', grado=None, desde=None, hasta=None):
                ROUND((AVG(ev.puntaje) FILTER (WHERE ev.competencia = 'escritura'))::numeric, 1) AS escritura,
                ROUND((AVG(ev.puntaje) FILTER (WHERE ev.competencia = 'oralidad'))::numeric, 1) AS oralidad
         FROM alumnos al
-        LEFT JOIN evaluacion ev ON ev.estudiante_id = al.estudiante_id{sql_periodo}
+        LEFT JOIN {EVALUACIONES} ev ON ev.estudiante_id = al.estudiante_id{sql_periodo}
         GROUP BY al.zona
     """
     with connection.cursor() as cursor:
@@ -375,4 +395,4 @@ def desempeno_por_zona(agrupar='region', grado=None, desde=None, hasta=None):
                     promedios={'lectura': _numero(lectura), 'escritura': _numero(escritura),
                                'oralidad': _numero(oralidad)},
                 )
-    return sorted(resultado.values(), key=lambda f: f['zona'])
+    return sorted(resultado.values(), key=lambda f: f['zona'])
