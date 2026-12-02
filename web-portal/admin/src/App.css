@@ -142,7 +142,8 @@ h1, h2, h3, h4, h5 { font-family: "Outfit", "Segoe UI", sans-serif; font-weight:
 }
 .brand-texto { display: flex; flex-direction: column; line-height: 1; }
 .brand-nombre { color: var(--text); font-family: "Outfit", "Segoe UI", sans-serif; font-size: 26px; font-weight: 800; }
-.brand-sub { color: var(--muted); font-size: 9.5px; font-weight: 700; letter-spacing: .12em; text-transform: uppercase; margin-top: 6px; white-space: nowrap; }
+/* «Panel de administración» baja a dos líneas para que no se corte */
+.brand-sub { color: var(--muted); font-size: 9.5px; font-weight: 700; letter-spacing: .1em; text-transform: uppercase; margin-top: 6px; line-height: 1.4; }
 .nav-section { font-size: 10px; font-weight: 800; text-transform: uppercase; letter-spacing: .16em; color: var(--muted); padding: 16px 22px 6px; }
 .side-link {
   position: relative;
@@ -501,6 +502,22 @@ tr.inactivo td { color: var(--muted); }
 .acceso i:first-child { color: var(--primary); font-size: 18px; }
 .acceso:hover { border-color: #FCD34D; background: #FFFBEB; }
 .consejo { background: var(--accent-soft); border-color: #FBE3B8; }
+
+/* Consejo del koala dentro del globo del banner */
+.burbuja-consejo { max-width: 260px; font-size: 12.5px; font-weight: 500; line-height: 1.45; text-align: left; }
+.burbuja-titulo { display: block; font-size: 10.5px; font-weight: 800; letter-spacing: .1em; text-transform: uppercase; color: #B45309; margin-bottom: 3px; }
+
+/* Más tonos para las tarjetas del Inicio */
+.tono-rosa .kpi-icono { background: #FCE7F3; color: #DB2777; }
+.tono-verde .kpi-icono { background: #D1FAE5; color: #059669; }
+
+/* Pendientes del Inicio */
+.pendiente { display: flex; align-items: center; gap: 12px; padding: 10px 12px; border-radius: 14px; border: 1px solid; }
+.pendiente-pendiente { background: #FFFBEB; border-color: #FDE68A; }
+.pendiente-listo { background: #F8FAF9; border-color: #E5EFEA; }
+.pendiente-icono { width: 30px; height: 30px; border-radius: 50%; display: grid; place-items: center; flex: none; font-size: 16px; }
+.pendiente-pendiente .pendiente-icono { background: #F59E0B; color: #fff; }
+.pendiente-listo .pendiente-icono { background: #D1FAE5; color: #047857; }
 
 
 @media (max-width: 767px) {

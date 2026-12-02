@@ -12,6 +12,7 @@ from instituciones.models import Colegio
 from usuarios.permissions import EsAdmin, TienePermiso
 from . import consultas
 from . import exportar
+from . import pendientes
 
 # T-370: parámetros de los reportes para Swagger (/api/docs/)
 P_COLEGIO = OpenApiParameter('colegio', OpenApiTypes.INT, description='Id de un colegio activo. Sin él: todos.')
@@ -214,3 +215,13 @@ class ReportePdfView(APIView):
                                  content_type='application/pdf')
         respuesta['Content-Disposition'] = f'attachment; filename="reporte-colegios-{date.today():%Y-%m-%d}.pdf"'
         return respuesta
+
+class PendientesView(APIView):
+    """GET /api/reportes/pendientes/  → lo que al admin le falta resolver (panel del Inicio)."""
+    permission_classes = [TienePermiso, EsAdmin]
+    modulo = 'reportes'
+
+    @extend_schema(tags=['Reportes'], summary='Pendientes del Inicio: colegios, docentes, libros y reglas',
+                   responses=OpenApiTypes.OBJECT)
+    def get(self, request):
+        return Response(pendientes.revisar())

@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import Koala from "../components/Koala";
-import { listarColegios, listarDocentes, listarLecturas, listarUsuarios } from "../api";
+import { listarColegios, listarDocentes, listarLecturas, listarRecursosOficiales, revisarPendientes } from "../api";
 
 const saludoDelDia = () => {
   const hora = new Date().getHours();
@@ -14,27 +14,39 @@ const fechaDeHoy = () =>
 
 const comoLista = (datos) => (Array.isArray(datos) ? datos : datos?.results ?? []);
 
+// clave: nombre único de la tarjeta · id: pantalla a la que lleva
 const TARJETAS = [
-  { id: "colegios", permiso: "colegios.ver", titulo: "Colegios", icono: "bi-building", tono: "turquesa",
+  { clave: "colegios", id: "colegios", permiso: "colegios.ver", titulo: "Colegios", icono: "bi-building", tono: "turquesa",
     cargar: () => listarColegios().then((d) => comoLista(d).length) },
-  { id: "docentes", permiso: "docentes.ver", titulo: "Docentes", icono: "bi-person-badge", tono: "azul",
+  { clave: "docentes", id: "docentes", permiso: "docentes.ver", titulo: "Docentes", icono: "bi-person-badge", tono: "azul",
     cargar: () => listarDocentes().then((d) => comoLista(d).length) },
-  { id: "catalogo", permiso: "catalogo.ver", titulo: "Lecturas", icono: "bi-journal-richtext", tono: "naranja",
-    cargar: () => listarLecturas().then((d) => comoLista(d).length) },
-  { id: "usuarios", permiso: "usuarios.ver", titulo: "Cuentas inactivas", icono: "bi-person-x", tono: "rojo",
-    cargar: () => listarUsuarios().then((d) => comoLista(d).filter((u) => !u.is_active).length) },
+  { clave: "libros", id: "catalogo", permiso: "catalogo.ver", titulo: "Libros activos", icono: "bi-book", tono: "rosa",
+    cargar: () => listarRecursosOficiales().then((d) => {
+      const libros = comoLista(d);
+      return `${libros.filter((l) => l.activo).length} de ${libros.length}`;
+    }) },
+  { clave: "lecturas", id: "catalogo", permiso: "catalogo.ver", titulo: "Lecturas de los docentes", icono: "bi-journal-richtext",
+    tono: "verde", cargar: () => listarLecturas().then((d) => comoLista(d).length) },
 ];
 
+// El admin entrega los libros: ya no agrega lecturas (las sacan los docentes)
 const ACCESOS = [
-  { id: "colegios", permiso: "colegios.crear", texto: "Registrar un colegio", icono: "bi-building-add" },
-  { id: "docentes", permiso: "docentes.crear", texto: "Crear un docente", icono: "bi-person-plus" },
-  { id: "catalogo", permiso: "catalogo.crear", texto: "Agregar una lectura", icono: "bi-journal-plus" },
-  { id: "roles", permiso: "roles.editar", texto: "Gestionar permisos", icono: "bi-shield-lock" },
-  { id: "usuarios", permiso: "usuarios.desactivar", texto: "Activar o desactivar cuentas", icono: "bi-people" },
+  { id: "colegios", permiso: "colegios.crear", texto: "Registrar un colegio", detalle: "Con su código modular y ubicación",
+    icono: "bi-building-add" },
+  { id: "docentes", permiso: "docentes.crear", texto: "Crear un docente", detalle: "Y asignarlo a su colegio",
+    icono: "bi-person-plus" },
+  { id: "catalogo", permiso: "catalogo.desactivar", texto: "Activar libros", detalle: "Elige qué libros usan los docentes",
+    icono: "bi-book" },
+  { id: "configuracion", permiso: "configuracion.editar", texto: "Configurar la evaluación con IA",
+    detalle: "Voz, ortografía, puntos y niveles", icono: "bi-sliders" },
+  { id: "reportes", permiso: "reportes.ver", texto: "Ver reportes", detalle: "Rendimiento por colegio y mapa de calor",
+    icono: "bi-bar-chart" },
 ];
 
 export default function Inicio({ nombre, rol, puede = () => true, onNavegar, onNoAutorizado }) {
   const [totales, setTotales] = useState({});
+  const [pendientes, setPendientes] = useState(null);   // { pendientes, puntos } o "error"
+  const vePendientes = rol === "ADMIN" && puede("reportes.ver");
 
   const tarjetas = TARJETAS.filter((t) => puede(t.permiso));
   const accesos = ACCESOS.filter((a) => puede(a.permiso));
@@ -44,13 +56,22 @@ export default function Inicio({ nombre, rol, puede = () => true, onNavegar, onN
     let activo = true;
     tarjetas.forEach((t) => {
       t.cargar()
-        .then((n) => activo && setTotales((actual) => ({ ...actual, [t.id]: n })))
+        .then((n) => activo && setTotales((actual) => ({ ...actual, [t.clave]: n })))
         .catch((err) => {
           if (!activo) return;
           if (err.estado === 401) onNoAutorizado();
-          else setTotales((actual) => ({ ...actual, [t.id]: "—" }));
+          else setTotales((actual) => ({ ...actual, [t.clave]: "—" }));
         });
     });
+    if (vePendientes) {
+      revisarPendientes()
+        .then((datos) => activo && setPendientes(datos))
+        .catch((err) => {
+          if (!activo) return;
+          if (err.estado === 401) onNoAutorizado();
+          else setPendientes("error");
+        });
+    }
     return () => {
       activo = false;
     };
@@ -67,13 +88,17 @@ export default function Inicio({ nombre, rol, puede = () => true, onNavegar, onN
           <h1>¡Hola, {primerNombre}!</h1>
           <p>
             {rol === "ADMIN"
-              ? "Qué bueno verte. Desde aquí gestionas los colegios, los docentes, el catálogo de lecturas y las cuentas de la plataforma."
+              ? "Desde aquí entregas los libros a los docentes, registras colegios y docentes, configuras la evaluación con IA y revisas cómo van los alumnos."
               : "Qué bueno verte. Aquí tienes un resumen de lo que puedes consultar en la plataforma."}
           </p>
           {rol && <span className="badge-rol"><i className="bi bi-shield-check me-1"></i>{rol === "ADMIN" ? "Administrador" : rol}</span>}
         </div>
         <div className="bienvenida-koala">
-          <div className="burbuja">¡Vamos a aprender juntos!</div>
+          {/* Consejo del koala: antes era una tarjeta aparte */}
+          <div className="burbuja burbuja-consejo">
+            <span className="burbuja-titulo">Consejo del koala</span>
+            Activa el libro de cada grado para que los docentes saquen de él las lecturas de sus alumnos.
+          </div>
           <Koala size={170} saludando className="koala-flota" />
         </div>
       </div>
@@ -81,11 +106,11 @@ export default function Inicio({ nombre, rol, puede = () => true, onNavegar, onN
       {tarjetas.length > 0 && (
         <div className="row g-3 mb-4">
           {tarjetas.map((t) => (
-            <div key={t.id} className="col-sm-6 col-xl-3">
+            <div key={t.clave} className="col-sm-6 col-xl-3">
               <button type="button" className={`kpi-card tono-${t.tono}`} onClick={() => onNavegar(t.id)}>
                 <span className="kpi-icono"><i className={`bi ${t.icono}`}></i></span>
                 <span className="kpi-datos">
-                  <span className="kpi-valor">{totales[t.id] ?? <span className="spinner-border spinner-border-sm"></span>}</span>
+                  <span className="kpi-valor">{totales[t.clave] ?? <span className="spinner-border spinner-border-sm"></span>}</span>
                   <span className="kpi-titulo">{t.titulo}</span>
                 </span>
                 <i className="bi bi-chevron-right kpi-flecha"></i>
@@ -104,27 +129,54 @@ export default function Inicio({ nombre, rol, puede = () => true, onNavegar, onN
               {accesos.map((a) => (
                 <button key={a.texto} type="button" className="acceso" onClick={() => onNavegar(a.id)}>
                   <i className={`bi ${a.icono}`}></i>
-                  <span>{a.texto}</span>
+                  <span>
+                    <span className="d-block fw-semibold">{a.texto}</span>
+                    <span className="d-block note">{a.detalle}</span>
+                  </span>
                   <i className="bi bi-arrow-right ms-auto"></i>
                 </button>
               ))}
             </div>
           </div>
         </div>
-        <div className="col-lg-5">
-          <div className="card h-100 consejo">
-            <div className="card-body d-flex gap-3 align-items-start">
-              <Koala size={64} />
-              <div>
-                <h2 className="h6 fw-semibold mb-1">Consejo del koala</h2>
-                <p className="note mb-0">
-                  Clasifica cada lectura por grado y dificultad. Así los docentes encuentran rápido el texto ideal
-                  para cada alumno, y la evaluación es más justa.
-                </p>
+        {vePendientes && (
+          <div className="col-lg-5">
+            <div className="card h-100">
+              <div className="card-header d-flex align-items-center gap-2">
+                <h2 className="h6 m-0 fw-semibold">Pendientes</h2>
+                {pendientes && pendientes !== "error" && (
+                  <span className={`badge-soft ms-auto ${pendientes.pendientes ? "bs-p" : "bs-ok"}`}>
+                    {pendientes.pendientes === 0 ? "Todo al día"
+                      : pendientes.pendientes === 1 ? "1 por resolver" : `${pendientes.pendientes} por resolver`}
+                  </span>
+                )}
+              </div>
+              <div className="card-body d-grid gap-2">
+                {pendientes === null && <div className="text-center text-secondary py-3">Revisando…</div>}
+                {pendientes === "error" && <p className="note m-0">No se pudieron revisar los pendientes.</p>}
+                {pendientes && pendientes !== "error" && pendientes.puntos.map((p) => (
+                  <div key={p.clave} className={`pendiente pendiente-${p.estado}`}>
+                    <span className="pendiente-icono">
+                      <i className={`bi ${p.estado === "pendiente" ? "bi-exclamation" : "bi-check-lg"}`}></i>
+                    </span>
+                    <span className="flex-grow-1">
+                      <span className="d-block fw-semibold">{p.titulo}</span>
+                      <span className="d-block note">{p.detalle}</span>
+                    </span>
+                    {p.accion && (
+                      <button type="button" className="btn btn-sm btn-light" onClick={() => onNavegar(p.pagina)}>
+                        {p.accion}
+                      </button>
+                    )}
+                  </div>
+                ))}
+                {pendientes && pendientes !== "error" && (
+                  <p className="note m-0 mt-1">Se revisa cada vez que entras al panel.</p>
+                )}
               </div>
             </div>
           </div>
-        </div>
+        )}
       </div>
     </section>
   );

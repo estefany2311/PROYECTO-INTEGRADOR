@@ -184,6 +184,9 @@ export const obtenerMapaCalor = ({ agrupar = "region", grado = "" } = {}) => {
 // US-39 · Libros oficiales de la Biblioteca Escolar Digital (T-443)
 export const listarRecursosOficiales = () => pedir("/recursos-oficiales/");
 
+// Pendientes del Inicio: lo que al admin le falta resolver
+export const revisarPendientes = () => pedir("/reportes/pendientes/");
+
 // El admin activa o desactiva un libro: desactivado = los docentes ya no lo ven
 export const cambiarEstadoLibro = (id, activo) =>
   pedir(`/recursos-oficiales/${id}/estado/`, { method: "PATCH", body: JSON.stringify({ activo }) });
