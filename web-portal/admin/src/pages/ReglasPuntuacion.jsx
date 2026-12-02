@@ -186,9 +186,6 @@ export default function ReglasPuntuacion({ onNoAutorizado, puede = () => true })
                   </tbody>
                 </table>
               </div>
-              <div className="card-footer bg-white note">
-                <i className="bi bi-info-circle me-1"></i>Los umbrales deben subir: 1 ★ &lt; 2 ★ &lt; 3 ★.
-              </div>
             </div>
           </div>
 
@@ -226,4 +223,4 @@ export default function ReglasPuntuacion({ onNoAutorizado, puede = () => true })
       )}
     </section>
   );
-}
+}
