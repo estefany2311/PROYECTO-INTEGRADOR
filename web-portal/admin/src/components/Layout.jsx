@@ -17,7 +17,6 @@ const SECCIONES = [
     titulo: "Seguridad",
     enlaces: [
       { id: "usuarios", color: "morado", icono: "bi-people", texto: "Usuarios", disponible: true },
-      { id: "roles", color: "rosa", icono: "bi-shield-check", texto: "Roles y permisos", disponible: true, etiqueta: "US-45" },
     ],
   },
   {

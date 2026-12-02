@@ -4,7 +4,6 @@ import ListaDocentes from "./components/ListaDocentes";
 import Login from "./pages/Login";
 import Layout from "./components/Layout";
 import Colegios from "./pages/Colegios";
-import RolesPermisos from "./pages/RolesPermisos";
 import Catalogo from "./pages/Catalogo";
 import Usuarios from "./pages/Usuarios";
 import Inicio from "./pages/Inicio";
@@ -115,7 +114,6 @@ export default function App() {
         />
       )}
 
-      {paginaActual === "roles" && <RolesPermisos onNoAutorizado={sesionExpirada} />}
 
       {paginaActual === "catalogo" && <Catalogo onNoAutorizado={sesionExpirada} puede={puede} />}
 

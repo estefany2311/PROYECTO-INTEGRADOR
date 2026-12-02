@@ -3,7 +3,7 @@
    ---------------------------------------------------------------------
    Aquí se dice QUÉ parte de la pantalla usa cada variable.
    Los VALORES (los colores) se cambian en el archivo de cada pestaña:
-   inicio.css, colegios.css, docentes.css, usuarios.css, roles.css,
+   inicio.css, colegios.css, docentes.css, usuarios.css,
    catalogo.css y login.css.
    Como cada pestaña tiene su propia clase (.pagina-catalogo, etc.),
    un cambio en catalogo.css SOLO afecta a Catálogo.
