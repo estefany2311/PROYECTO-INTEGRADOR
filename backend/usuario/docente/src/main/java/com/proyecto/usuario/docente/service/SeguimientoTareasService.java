@@ -5,7 +5,9 @@ import com.proyecto.usuario.docente.dto.TareaSeguimientoResponse;
 import com.proyecto.usuario.docente.exception.ReglaNegocioException;
 import com.proyecto.usuario.docente.model.Asignacion;
 import com.proyecto.usuario.docente.model.Aula;
+import com.proyecto.usuario.docente.model.FragmentoDocente;
 import com.proyecto.usuario.docente.model.Lectura;
+import com.proyecto.usuario.docente.repository.FragmentoDocenteRepository;
 import com.proyecto.usuario.docente.repository.AsignacionRepository;
 import com.proyecto.usuario.docente.repository.AulaRepository;
 import com.proyecto.usuario.docente.repository.LecturaRepository;
@@ -48,10 +50,16 @@ public class SeguimientoTareasService {
     private final AsignacionRepository asignacionRepository;
     private final AulaRepository aulaRepository;
     private final LecturaRepository lecturaRepository;
+    private final FragmentoDocenteRepository fragmentoRepository;
+    private final ResumenPreguntas resumenPreguntas;
 
     public SeguimientoTareasService(AsignacionRepository asignacionRepository,
                                     AulaRepository aulaRepository,
-                                    LecturaRepository lecturaRepository) {
+                                    LecturaRepository lecturaRepository,
+                                    FragmentoDocenteRepository fragmentoRepository,
+                                    ResumenPreguntas resumenPreguntas) {
+        this.resumenPreguntas = resumenPreguntas;
+        this.fragmentoRepository = fragmentoRepository;
         this.asignacionRepository = asignacionRepository;
         this.aulaRepository = aulaRepository;
         this.lecturaRepository = lecturaRepository;
@@ -71,12 +79,24 @@ public class SeguimientoTareasService {
 
         List<Asignacion> asignaciones = asignacionRepository.findByEstudianteAulaId(aulaId);
         Map<Long, Lectura> lecturas = lecturaRepository
-                .findAllById(asignaciones.stream().map(Asignacion::getLecturaId).distinct().toList())
+                .findAllById(ids(asignaciones, Asignacion::getLecturaId))
                 .stream()
                 .collect(Collectors.toMap(Lectura::getId, Function.identity()));
+        // Biblioteca: las tareas de fragmentos muestran el título del fragmento
+        List<Long> idsFragmento = ids(asignaciones, Asignacion::getFragmentoId);
+        Map<Long, String> fragmentos = idsFragmento.isEmpty() ? Map.of() : fragmentoRepository
+                .findAllById(idsFragmento).stream()
+                .collect(Collectors.toMap(FragmentoDocente::getId, FragmentoDocente::getTitulo));
+
+        Map<Long, ResumenPreguntas.Resumen> preguntas = resumenPreguntas.de(asignaciones);
 
         List<TareaSeguimientoResponse> todas = asignaciones.stream()
-                .map(asignacion -> aTarea(asignacion, lecturas.get(asignacion.getLecturaId()), hoy))
+                .map(asignacion -> {
+                    var tarea = aTarea(asignacion, titulo(asignacion, lecturas, fragmentos), hoy);
+                    var resumen = preguntas.get(asignacion.getId());
+                    return resumen == null ? tarea
+                            : tarea.conPreguntas(resumen.total(), resumen.respondidas(), resumen.nota());
+                })
                 .sorted(Comparator
                         .comparingInt((TareaSeguimientoResponse t) -> ORDEN_ESTADOS.indexOf(t.estado()))
                         .thenComparing(TareaSeguimientoResponse::fechaLimite,
@@ -109,13 +129,26 @@ public class SeguimientoTareasService {
         return limite == null || !asignacion.getEntregadaEn().toLocalDate().isAfter(limite);
     }
 
-    private static TareaSeguimientoResponse aTarea(Asignacion asignacion, Lectura lectura,
+    private static List<Long> ids(List<Asignacion> asignaciones, Function<Asignacion, Long> campo) {
+        return asignaciones.stream().map(campo).filter(id -> id != null).distinct().toList();
+    }
+
+    private static String titulo(Asignacion asignacion, Map<Long, Lectura> lecturas,
+                                 Map<Long, String> fragmentos) {
+        if (asignacion.getFragmentoId() != null) {
+            return fragmentos.getOrDefault(asignacion.getFragmentoId(), "Fragmento no disponible");
+        }
+        Lectura lectura = lecturas.get(asignacion.getLecturaId());
+        return lectura != null ? lectura.getTitulo() : "Lectura no disponible";
+    }
+
+    private static TareaSeguimientoResponse aTarea(Asignacion asignacion, String tituloTarea,
                                                    LocalDate hoy) {
         var alumno = asignacion.getEstudiante();
         return new TareaSeguimientoResponse(
                 asignacion.getId(),
                 asignacion.getLecturaId(),
-                lectura != null ? lectura.getTitulo() : "Lectura no disponible",
+                tituloTarea,
                 alumno.getId(),
                 alumno.getNombres(),
                 alumno.getApellidos(),

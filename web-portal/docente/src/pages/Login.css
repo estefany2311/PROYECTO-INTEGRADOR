@@ -1,0 +1,251 @@
+/* Login docente: la marca a la izquierda y el formulario a la derecha.
+   Usa la paleta del portal (styles/tokens.css). */
+.login-pagina {
+  display: grid;
+  place-items: center;
+  min-height: 100vh;
+  padding: 24px;
+  background:
+    radial-gradient(900px 560px at 0% 0%, var(--color-amber-50) 0%, transparent 60%),
+    radial-gradient(900px 560px at 100% 100%, var(--color-orange-100) 0%, transparent 60%),
+    var(--fondo);
+}
+
+.login-cuadro {
+  display: grid;
+  grid-template-columns: 1.05fr 1fr;
+  width: min(1260px, 100%);
+  min-height: min(720px, calc(100vh - 48px));
+  overflow: hidden;
+  border: 1px solid var(--borde);
+  border-radius: 22px;
+  background: var(--color-white);
+  box-shadow: 0 30px 60px -24px color-mix(in srgb, var(--color-amber-700) 28%, transparent);
+}
+
+/* marca */
+.login-marca {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 32px;
+  padding: 44px;
+  overflow: hidden;
+  background: linear-gradient(155deg,
+    var(--color-amber-200) 0%,
+    var(--color-amber-300) 45%,
+    var(--color-amber-400) 90%);
+}
+
+.login-marca::before,
+.login-marca::after {
+  content: "";
+  position: absolute;
+  border-radius: 50%;
+  background: color-mix(in srgb, var(--color-white) 45%, transparent);
+}
+
+.login-marca::before {
+  top: -140px;
+  right: -170px;
+  width: 460px;
+  height: 460px;
+}
+
+.login-marca::after {
+  bottom: -130px;
+  left: -120px;
+  width: 300px;
+  height: 300px;
+}
+
+.login-marca > * {
+  position: relative;
+  z-index: 1;
+}
+
+.login-halo {
+  display: grid;
+  place-items: center;
+  width: 330px;
+  height: 330px;
+  border-radius: 50%;
+  background: color-mix(in srgb, var(--color-white) 50%, transparent);
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--color-amber-500) 18%, transparent);
+}
+
+.login-halo > div {
+  display: grid;
+  place-items: center;
+  width: 270px;
+  height: 270px;
+  border-radius: 50%;
+  background: var(--fondo);
+}
+
+.login-koala {
+  animation: login-koala-flota 3.5s ease-in-out infinite;
+  filter: drop-shadow(0 10px 14px color-mix(in srgb, var(--color-amber-800) 18%, transparent));
+}
+
+@keyframes login-koala-flota {
+  0%, 100% { transform: translateY(0); }
+  50% { transform: translateY(-8px); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .login-koala {
+    animation: none;
+  }
+}
+
+.login-nombre {
+  margin: 0;
+  color: var(--color-amber-800);
+  font-family: "Outfit", sans-serif;
+  font-size: 62px;
+  font-weight: 800;
+  line-height: 1;
+  text-align: center;
+}
+
+.login-nombre small {
+  display: block;
+  margin-top: 10px;
+  font-size: 15px;
+  font-weight: 800;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  opacity: 0.85;
+}
+
+/* formulario */
+.login-lado-form {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 56px 72px;
+  background: linear-gradient(180deg, var(--color-white) 0%, var(--superficie) 100%);
+}
+
+.login-form {
+  width: 100%;
+  max-width: 440px;
+}
+
+.login-form h1 {
+  margin-bottom: 28px;
+  color: var(--texto);
+  font-size: 34px;
+  font-weight: 800;
+}
+
+.login-form .form-label {
+  margin-bottom: 6px;
+  font-size: 0.85rem;
+  font-weight: 800;
+}
+
+.login-campo {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin-bottom: 16px;
+  padding: 0 16px;
+  border: 1.5px solid var(--borde);
+  border-radius: 12px;
+  background: var(--color-white);
+  color: var(--muted);
+}
+
+.login-campo:focus-within {
+  border-color: var(--color-amber-500);
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--color-amber-300) 45%, transparent);
+  color: var(--color-amber-700);
+}
+
+.login-campo input {
+  flex: 1;
+  min-width: 0;
+  padding: 12px 0;
+  border: 0;
+  outline: 0;
+  background: transparent;
+  color: var(--texto);
+}
+
+.login-ojo {
+  padding: 4px;
+  border: 0;
+  border-radius: 6px;
+  background: transparent;
+  color: var(--muted);
+}
+
+.login-boton {
+  width: 100%;
+  margin-top: 8px;
+  padding: 14px;
+  border: 0;
+  border-radius: 12px;
+  background: var(--color-amber-300);
+  color: var(--color-amber-800);
+  font-weight: 800;
+  box-shadow: 0 10px 20px -10px color-mix(in srgb, var(--color-amber-600) 70%, transparent);
+}
+
+.login-boton:hover:not(:disabled) {
+  background: var(--color-amber-400);
+}
+
+.login-boton:disabled {
+  opacity: 0.65;
+}
+
+.login-boton:focus-visible,
+.login-ojo:focus-visible {
+  outline: 3px solid var(--color-amber-700);
+  outline-offset: 2px;
+}
+
+/* tablet y celular: la marca arriba, más pequeña, y el formulario debajo */
+@media (max-width: 991px) {
+  .login-pagina {
+    padding: 12px;
+  }
+
+  .login-cuadro {
+    grid-template-columns: 1fr;
+    min-height: 0;
+  }
+
+  .login-marca {
+    gap: 14px;
+    padding: 28px;
+  }
+
+  .login-halo {
+    width: 150px;
+    height: 150px;
+  }
+
+  .login-halo > div {
+    width: 118px;
+    height: 118px;
+  }
+
+  .login-halo svg {
+    width: 100px;
+    height: 100px;
+  }
+
+  .login-nombre {
+    font-size: 34px;
+  }
+
+  .login-lado-form {
+    padding: 32px 24px;
+  }
+}

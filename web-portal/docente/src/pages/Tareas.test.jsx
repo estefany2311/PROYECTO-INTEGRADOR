@@ -183,3 +183,22 @@ describe("Seguimiento de tareas (T-390)", () => {
     expect(api.listarSeguimientoTareas).not.toHaveBeenCalled();
   });
 });
+
+describe("Preguntas en el seguimiento", () => {
+  it("muestra cuántas respondió y abre sus respuestas", async () => {
+    api.listarSeguimientoTareas.mockResolvedValue({
+      pendientes: 1,
+      entregadas: 0,
+      vencidas: 0,
+      tareas: [{ ...PENDIENTE, preguntas: 2, respondidas: 1, notaPreguntas: null }],
+    });
+    api.obtenerRespuestas.mockReturnValue(new Promise(() => {}));
+    mostrar();
+
+    expect(await screen.findByText(/Preguntas respondidas: 1 de 2/)).toBeInTheDocument();
+    await userEvent.click(screen.getByRole("button", { name: /Ver respuestas de Luis Mamani/ }));
+
+    expect(screen.getByRole("dialog", { name: "Respuestas del alumno" })).toBeInTheDocument();
+    expect(api.obtenerRespuestas).toHaveBeenCalledWith("10", PENDIENTE.id);
+  });
+});

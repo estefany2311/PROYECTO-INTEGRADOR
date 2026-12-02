@@ -15,6 +15,7 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 
 /**
  * T-276: prueba la consulta REAL de promedios por competencia contra PostgreSQL.
+ * Las notas salen de las evidencias revisadas (aprobadas o corregidas).
  * Inserta datos con ids negativos y la transaccion de @DataJpaTest hace rollback.
  */
 @DataJpaTest
@@ -38,11 +39,17 @@ class EvaluacionRepositoryTest {
         insertarEstudiante(-3002, "Beto", true);
         insertarEstudiante(-3003, "Inactivo", false);
 
-        insertarEvaluacion(-4001, -3001, "lectura", 80);
-        insertarEvaluacion(-4002, -3001, "lectura", 90);
-        insertarEvaluacion(-4003, -3001, "escritura", 70);
-        insertarEvaluacion(-4004, -3002, "oralidad", 60);
-        insertarEvaluacion(-4005, -3003, "lectura", 100); // alumno inactivo: no debe salir
+        // lectura: 80 del docente y 90 corregida (la final gana sobre la de la IA)
+        insertarEvidencia(-4001, -3001, "lectura", "aprobada", 80, 80, "2026-11-03 10:00");
+        insertarEvidencia(-4002, -3001, "lectura", "corregida", 50, 90, "2026-11-02 10:00");
+        // sin nota final se usa la de la IA
+        insertarEvidencia(-4003, -3001, "escritura", "aprobada", 70, null, "2026-11-01 10:00");
+        insertarEvidencia(-4004, -3002, "oralidad", "aprobada", 60, 60, "2026-11-01 10:00");
+        // no cuentan: pendiente, rechazada, sin ninguna nota y alumno inactivo
+        insertarEvidencia(-4005, -3001, "lectura", "pendiente", 10, null, null);
+        insertarEvidencia(-4006, -3001, "lectura", "rechazada", 5, null, "2026-11-04 10:00");
+        insertarEvidencia(-4007, -3002, "lectura", "aprobada", null, null, "2026-11-04 10:00");
+        insertarEvidencia(-4008, -3003, "lectura", "aprobada", 100, 100, "2026-11-04 10:00");
     }
 
     private void insertarEstudiante(long id, String nombres, boolean activo) {
@@ -52,11 +59,14 @@ class EvaluacionRepositoryTest {
                 """, id, nombres, activo);
     }
 
-    private void insertarEvaluacion(long id, long estudianteId, String competencia, int puntaje) {
+    private void insertarEvidencia(long id, long estudianteId, String competencia, String estado,
+                                   Integer puntajeIa, Integer calificacionFinal, String revisadoEn) {
         jdbc.update("""
-                INSERT INTO evaluacion (id, estudiante_id, competencia, puntaje)
-                VALUES (?, ?, ?, ?)
-                """, id, estudianteId, competencia, puntaje);
+                INSERT INTO evidencia (id, estudiante_id, nivel_id, tipo, texto, estado_revision,
+                                       puntaje_ia, calificacion_final, revisado_en)
+                VALUES (?, ?, (SELECT min(id) FROM nivel WHERE tipo_reto = ?), 'texto', 'prueba', ?,
+                        ?, ?, CAST(? AS timestamp))
+                """, id, estudianteId, competencia, estado, puntajeIa, calificacionFinal, revisadoEn);
     }
 
     @Test

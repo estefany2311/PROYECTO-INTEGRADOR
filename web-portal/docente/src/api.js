@@ -1,13 +1,32 @@
-const BASE_URL = import.meta.env.VITE_API_URL || "http://localhost:8081";
-const DOCENTE_ID = 1; // provisional, hasta que exista el login
+import { renovarSesion } from "./auth";
+import { cerrarSesion, obtenerSesion } from "./sesion";
 
-const headers = {
-  "Content-Type": "application/json",
-  "X-Docente-Id": DOCENTE_ID,
+const BASE_URL = import.meta.env.VITE_API_URL || "http://localhost:8081";
+
+const conToken = (cabeceras = {}) => {
+  const token = obtenerSesion()?.access;
+  return token ? { ...cabeceras, Authorization: `Bearer ${token}` } : cabeceras;
 };
 
+// Llama a la API con el token del docente. El backend saca de ese token quién es.
+// Si el token venció, lo renueva y repite la petición una sola vez.
+async function llamar(ruta, { headers, ...opciones } = {}) {
+  const enviar = () =>
+    fetch(`${BASE_URL}${ruta}`, { ...opciones, headers: conToken(headers) });
+
+  let res = await enviar();
+  if (res.status === 401 && (await renovarSesion())) {
+    res = await enviar();
+    if (res.status === 401) cerrarSesion();
+  }
+  return res;
+}
+
 async function pedir(ruta, opciones = {}) {
-  const res = await fetch(`${BASE_URL}${ruta}`, { headers, ...opciones });
+  const res = await llamar(ruta, {
+    headers: { "Content-Type": "application/json" },
+    ...opciones,
+  });
   const datos = await res.json().catch(() => null);
   if (!res.ok) {
     throw new Error(datos?.mensaje || "Ocurrió un error en el servidor");
@@ -45,13 +64,12 @@ export const listarEvidenciasPendientes = (aulaId, filtros = {}) => {
   return pedir(`/api/docente/aulas/${aulaId}/evidencias${query ? `?${query}` : ""}`);
 };
 
-// T-373: audio de una evidencia (endpoint de T-372). El endpoint exige el
-// header X-Docente-Id, que un <audio src> no puede enviar, así que el archivo
-// se descarga con fetch y se reproduce desde un blob local.
+// T-373: audio de una evidencia (endpoint de T-372). El endpoint exige el token
+// del docente, que un <audio src> no puede enviar, así que el archivo se
+// descarga con fetch y se reproduce desde un blob local.
 export const descargarAudioEvidencia = async (aulaId, evidenciaId) => {
-  const res = await fetch(
-    `${BASE_URL}/api/docente/aulas/${aulaId}/evidencias/${evidenciaId}/audio`,
-    { headers: { "X-Docente-Id": DOCENTE_ID } }
+  const res = await llamar(
+    `/api/docente/aulas/${aulaId}/evidencias/${evidenciaId}/audio`
   );
   if (!res.ok) {
     const datos = await res.json().catch(() => null);
@@ -119,6 +137,80 @@ export const asignarAvatar = (aulaId, id, avatarId) =>
 // genera o restablece el PIN: la respuesta trae el PIN en claro UNA sola vez
 export const generarPin = (aulaId, id) =>
   pedir(`/api/docente/aulas/${aulaId}/estudiantes/${id}/pin`, { method: "POST" });
+
+// Biblioteca: libros oficiales del Minedu. El filtro por grado es opcional.
+export const listarLibros = ({ grado } = {}) =>
+  pedir(`/api/docente/libros${grado ? `?grado=${encodeURIComponent(grado)}` : ""}`);
+
+// Biblioteca: PDF de un libro. El endpoint exige el token, que un <iframe src>
+// no puede enviar, así que se descarga con fetch y se muestra desde un blob.
+export const obtenerPdfLibro = async (libroId) => {
+  const res = await llamar(`/api/docente/libros/${libroId}/pdf`);
+  if (!res.ok) {
+    const datos = await res.json().catch(() => null);
+    throw new Error(datos?.mensaje || "No se pudo abrir el libro");
+  }
+  return res.blob();
+};
+
+// descarga un archivo con el token y lo entrega como blob
+const descargar = async (ruta, mensajeDeError) => {
+  const res = await llamar(ruta);
+  if (!res.ok) {
+    const datos = await res.json().catch(() => null);
+    throw new Error(datos?.mensaje || mensajeDeError);
+  }
+  return res.blob();
+};
+
+// Biblioteca: una hoja como imagen, la vista previa de un recorte y una imagen
+// ya guardada. Las medidas del recorte son fracciones de la hoja (0 a 1).
+export const obtenerHojaLibro = (libroId, pagina) =>
+  descargar(`/api/docente/libros/${libroId}/paginas/${pagina}/imagen`, "No se pudo mostrar la hoja");
+export const obtenerRecorte = (libroId, pagina, { x, y, ancho, alto }) =>
+  descargar(
+    `/api/docente/libros/${libroId}/paginas/${pagina}/recorte?${new URLSearchParams({ x, y, ancho, alto })}`,
+    "No se pudo recortar la imagen"
+  );
+export const obtenerImagenFragmento = (fragmentoId, imagenId) =>
+  descargar(`/api/docente/fragmentos/${fragmentoId}/imagenes/${imagenId}`, "No se pudo cargar la imagen");
+
+// Biblioteca: borrador del texto de unas páginas (máximo 10).
+export const obtenerTextoLibro = (libroId, desde, hasta) =>
+  pedir(`/api/docente/libros/${libroId}/texto?desde=${desde}&hasta=${hasta}`);
+
+// Mis fragmentos: el catálogo propio del docente.
+export const listarFragmentos = () => pedir("/api/docente/fragmentos");
+export const guardarFragmento = (datos) =>
+  pedir("/api/docente/fragmentos", { method: "POST", body: JSON.stringify(datos) });
+export const eliminarFragmento = (fragmentoId) =>
+  pedir(`/api/docente/fragmentos/${fragmentoId}`, { method: "DELETE" });
+
+// Biblioteca: asigna un fragmento a un alumno, un grupo o un grado.
+export const asignarFragmento = (aulaId, fragmentoId, datos) =>
+  pedir(`/api/docente/aulas/${aulaId}/fragmentos/${fragmentoId}/asignaciones`, {
+    method: "POST",
+    body: JSON.stringify(datos),
+  });
+
+// Biblioteca: respuestas a las preguntas de una tarea y su nota (0 a 20).
+export const obtenerRespuestas = (aulaId, asignacionId) =>
+  pedir(`/api/docente/aulas/${aulaId}/asignaciones/${asignacionId}/preguntas`);
+export const calificarPreguntas = (aulaId, asignacionId, datos) =>
+  pedir(`/api/docente/aulas/${aulaId}/asignaciones/${asignacionId}/calificacion-preguntas`, {
+    method: "PUT",
+    body: JSON.stringify(datos),
+  });
+export const descargarAudioRespuesta = async (aulaId, asignacionId, preguntaId) => {
+  const res = await llamar(
+    `/api/docente/aulas/${aulaId}/asignaciones/${asignacionId}/preguntas/${preguntaId}/audio`
+  );
+  if (!res.ok) {
+    const datos = await res.json().catch(() => null);
+    throw new Error(datos?.mensaje || "No se pudo cargar el audio");
+  }
+  return res.blob();
+};
 
 // T-190: catálogo de lecturas del aula. Los filtros son opcionales y los aplica el backend (T-189)
 export const listarLecturas = (aulaId, filtros = {}) => {

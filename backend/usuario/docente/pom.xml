@@ -91,7 +91,26 @@
         <dependency>
             <groupId>org.springframework.security</groupId>
             <artifactId>spring-security-crypto</artifactId>
-        </dependency>	</dependencies>
+        </dependency>
+        <!-- Biblioteca: sacar el texto de las páginas de los libros en PDF -->
+        <dependency>
+            <groupId>org.apache.pdfbox</groupId>
+            <artifactId>pdfbox</artifactId>
+            <version>3.0.5</version>
+        </dependency>
+        <!-- Biblioteca: algunos dibujos de los libros vienen en JPEG2000 y PDFBox
+             necesita este complemento para mostrarlos (licencia JJ2000) -->
+        <dependency>
+            <groupId>com.github.jai-imageio</groupId>
+            <artifactId>jai-imageio-core</artifactId>
+            <version>1.4.0</version>
+        </dependency>
+        <dependency>
+            <groupId>com.github.jai-imageio</groupId>
+            <artifactId>jai-imageio-jpeg2000</artifactId>
+            <version>1.4.0</version>
+        </dependency>
+	</dependencies>
 
 	<build>
 		<plugins>

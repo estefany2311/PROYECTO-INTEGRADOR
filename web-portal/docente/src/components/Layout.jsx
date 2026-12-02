@@ -6,6 +6,8 @@ import {
   seleccionarAula,
   suscribirAulaSeleccionada,
 } from "../aulaSeleccionada";
+import { salir } from "../auth";
+import { obtenerSesion } from "../sesion";
 
 const textoContador = (n) => `${n} ${n === 1 ? "alumno" : "alumnos"} en rojo`;
 
@@ -39,6 +41,7 @@ const MENU = [
   {
     seccion: "CONTENIDO",
     items: [
+      { ruta: "/biblioteca", icono: "bi-journals", color: "ico-morado", texto: "Biblioteca" },
       { ruta: "/catalogo", icono: "bi-book-fill", color: "ico-rosa", texto: "Catálogo" },
     ],
   },
@@ -46,6 +49,7 @@ const MENU = [
 
 export default function Layout() {
   const [alumnosEnRojo, setAlumnosEnRojo] = useState(0);
+  const nombreDocente = obtenerSesion()?.docente?.nombre || "Docente";
 
   // T-284: contador del aula activa usando el filtro soloRojo de T-282.
   useEffect(() => {
@@ -112,21 +116,23 @@ export default function Layout() {
           </div>
 
           <div className="topbar-actions">
-            <span className="sprint-pill">
-              <i className="bi bi-stars" />
-              Sprint 3
-            </span>
-            <span className="icon-btn" aria-hidden="true" title="Notificaciones">
-              <i className="bi bi-bell" />
-              <span className="dot" />
-            </span>
             <div className="user-chip">
-              <span className="circulo">N</span>
+              <span className="circulo" aria-hidden="true">
+                {nombreDocente.charAt(0).toUpperCase()}
+              </span>
               <div className="user-chip-text">
-                <b>Noemí De la Cruz</b>
+                <b>{nombreDocente}</b>
                 <span>Docente</span>
               </div>
             </div>
+            <button
+              type="button"
+              className="btn btn-sm btn-outline-secondary rounded-pill"
+              onClick={salir}
+            >
+              <i className="bi bi-box-arrow-right me-1" aria-hidden="true" />
+              Cerrar sesión
+            </button>
           </div>
         </div>
       </header>
@@ -172,26 +178,6 @@ export default function Layout() {
               </div>
             ))}
           </nav>
-
-          <div className="sprint-card">
-            <div className="sprint-card-top">
-              <span>Sprint 3</span>
-              <span className="sprint-status">En curso</span>
-            </div>
-            <b>Módulo Docente</b>
-            <div className="sprint-bar">
-              <span />
-            </div>
-            <small>Dashboard y evidencias disponibles</small>
-          </div>
-
-          <div className="sidebar-note">
-            <i className="bi bi-lightbulb-fill" />
-            <span>
-              <b>Consejo:</b> comparte el código de tu aula con tus alumnos para que
-              encuentren sus lecturas.
-            </span>
-          </div>
         </aside>
 
         <div className="content-wrap">
