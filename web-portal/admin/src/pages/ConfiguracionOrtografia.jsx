@@ -234,7 +234,6 @@ export default function ConfiguracionOrtografia({ onNoAutorizado, puede = () => 
                     ))}
                   </div>
                 )}
-                <p className="note mt-3 mb-0">Palabras quechuas o de la zona que la IA nunca debe marcar como error.</p>
               </div>
             </div>
           </div>
@@ -242,4 +241,4 @@ export default function ConfiguracionOrtografia({ onNoAutorizado, puede = () => 
       )}
     </section>
   );
-}
+}

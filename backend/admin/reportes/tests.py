@@ -727,3 +727,74 @@ class ExportarReporteAPITests(APITestCase):
         self.client.force_authenticate(Usuario.objects.get(username='doc_a'))
         self.assertEqual(self.client.get(self.EXCEL).status_code, status.HTTP_403_FORBIDDEN)
         self.assertEqual(self.client.get(self.PDF).status_code, status.HTTP_403_FORBIDDEN)
+
+class PendientesAPITests(APITestCase):
+    """Panel «Pendientes» del Inicio: lo que al admin le falta resolver."""
+    URL = '/api/reportes/pendientes/'
+
+    def setUp(self):
+        from catalogo.models import RecursoOficial
+        rol_admin, _ = Rol.objects.get_or_create(nombre='ADMIN')
+        rol_docente, _ = Rol.objects.get_or_create(nombre='DOCENTE')
+        self.admin = Usuario.objects.create_user(
+            username='admin', email='admin@test.pe', password='clave-segura-1', rol=rol_admin)
+        self.con_colegio = Usuario.objects.create_user(
+            username='lcondori', email='l@test.pe', password='clave-segura-1', rol=rol_docente,
+            first_name='Lucía', last_name='Condori')
+        self.sin_colegio = Usuario.objects.create_user(
+            username='ndelacruz', email='n@test.pe', password='clave-segura-1', rol=rol_docente,
+            first_name='Noemi', last_name='De la Cruz')
+        ccollpa = Colegio.objects.create(codigo_modular='1111111', nombre='IE Ccollpa', region='Cusco')
+        Colegio.objects.create(codigo_modular='2222222', nombre='IE Huaccana', region='Apurímac')
+        AsignacionDocente.objects.create(colegio=ccollpa, docente=self.con_colegio)
+        for grado in range(1, 6):   # falta el libro de 6.°
+            RecursoOficial.objects.create(uuid=f'uuid-{grado}', titulo=f'Comunicación {grado}', grado=grado,
+                                          url_recurso=f'https://biblioteca.test/{grado}')
+        self.client.force_authenticate(self.admin)
+
+    def punto(self, datos, clave):
+        return next(p for p in datos['puntos'] if p['clave'] == clave)
+
+    def test_avisa_docentes_sin_colegio(self):
+        resp = self.client.get(self.URL)
+        self.assertEqual(resp.status_code, status.HTTP_200_OK)
+        docentes = self.punto(resp.data, 'docentes')
+        self.assertEqual(docentes['estado'], 'pendiente')
+        self.assertEqual(docentes['titulo'], '1 docente sin colegio')
+        self.assertIn('Noemi De la Cruz', docentes['detalle'])
+        self.assertEqual(docentes['pagina'], 'colegios')
+
+    def test_avisa_colegios_sin_docentes(self):
+        colegios = self.punto(self.client.get(self.URL).data, 'colegios')
+        self.assertEqual(colegios['estado'], 'pendiente')
+        self.assertIn('IE Huaccana', colegios['detalle'])
+
+    def test_avisa_el_grado_sin_libro_activo(self):
+        libros = self.punto(self.client.get(self.URL).data, 'libros')
+        self.assertEqual(libros['estado'], 'pendiente')
+        self.assertEqual(libros['titulo'], 'Sin libro activo en 6.° grado')
+        self.assertEqual(libros['pagina'], 'catalogo')
+
+    def test_todo_resuelto_sale_como_listo(self):
+        from catalogo.models import RecursoOficial
+        RecursoOficial.objects.create(uuid='uuid-6', titulo='Comunicación 6', grado=6,
+                                      url_recurso='https://biblioteca.test/6')
+        AsignacionDocente.objects.create(colegio=Colegio.objects.get(nombre='IE Huaccana'), docente=self.sin_colegio)
+        datos = self.client.get(self.URL).data
+        for clave in ('docentes', 'colegios', 'libros'):
+            self.assertEqual(self.punto(datos, clave)['estado'], 'listo')
+        self.assertEqual(self.punto(datos, 'libros')['titulo'], 'Los 6 libros están activos')
+
+    def test_los_pendientes_salen_primero_y_se_cuentan(self):
+        datos = self.client.get(self.URL).data
+        estados = [p['estado'] for p in datos['puntos']]
+        self.assertEqual(estados, sorted(estados, key=lambda e: e != 'pendiente'))
+        self.assertEqual(datos['pendientes'], estados.count('pendiente'))
+
+    def test_sin_token_devuelve_401(self):
+        self.client.force_authenticate(None)
+        self.assertEqual(self.client.get(self.URL).status_code, status.HTTP_401_UNAUTHORIZED)
+
+    def test_docente_no_puede_ver_los_pendientes(self):
+        self.client.force_authenticate(self.con_colegio)
+        self.assertEqual(self.client.get(self.URL).status_code, status.HTTP_403_FORBIDDEN)

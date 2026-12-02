@@ -4,41 +4,40 @@ import Koala from "./Koala";
 const SECCIONES = [
   {
     titulo: "General",
-    enlaces: [{ id: "dashboard", icono: "bi-house-heart", texto: "Inicio", disponible: true, libre: true }],
+    enlaces: [{ id: "dashboard", color: "ambar", icono: "bi-house-heart", texto: "Inicio", disponible: true, libre: true }],
   },
   {
     titulo: "Instituciones",
     enlaces: [
-      { id: "colegios", icono: "bi-building", texto: "Colegios", disponible: true, etiqueta: "US-44" },
-      { id: "docentes", icono: "bi-person-badge", texto: "Docentes", disponible: true, etiqueta: "US-43" },
+      { id: "colegios", color: "azul", icono: "bi-building", texto: "Colegios", disponible: true, etiqueta: "US-44" },
+      { id: "docentes", color: "verde", icono: "bi-person-badge", texto: "Docentes", disponible: true, etiqueta: "US-43" },
     ],
   },
   {
     titulo: "Seguridad",
     enlaces: [
-      { id: "usuarios", icono: "bi-people", texto: "Usuarios", disponible: true },
-      { id: "roles", icono: "bi-shield-check", texto: "Roles y permisos", disponible: true, etiqueta: "US-45" },
+      { id: "usuarios", color: "morado", icono: "bi-people", texto: "Usuarios", disponible: true },
     ],
   },
   {
     titulo: "Contenido",
-        enlaces: [{ id: "catalogo", icono: "bi-journal-richtext", texto: "Catálogo", disponible: true }],
+        enlaces: [{ id: "catalogo", color: "rosa", icono: "bi-journal-richtext", texto: "Catálogo", disponible: true }],
   },
 
     {
     titulo: "Configuración IA",
         enlaces: [
-      { id: "configuracion", icono: "bi-mic", texto: "Evaluación de voz", disponible: true },
-      { id: "ortografia", modulo: "configuracion", icono: "bi-spellcheck", texto: "Ortografía", disponible: true },
-      { id: "puntuacion", modulo: "configuracion", icono: "bi-star", texto: "Puntos y estrellas", disponible: true },
-      { id: "desbloqueo", modulo: "configuracion", icono: "bi-unlock", texto: "Desbloqueo de niveles", disponible: true },
+      { id: "configuracion", color: "teal", icono: "bi-mic", texto: "Evaluación de voz", disponible: true },
+      { id: "ortografia", color: "azul", modulo: "configuracion", icono: "bi-spellcheck", texto: "Ortografía", disponible: true },
+      { id: "puntuacion", color: "ambar", modulo: "configuracion", icono: "bi-star", texto: "Puntos y estrellas", disponible: true },
+      { id: "desbloqueo", color: "morado", modulo: "configuracion", icono: "bi-unlock", texto: "Desbloqueo de niveles", disponible: true },
     ],
   },
 {
     titulo: "Análisis",
       enlaces: [
-      { id: "reportes", icono: "bi-bar-chart", texto: "Reportes", disponible: true },
-      { id: "mapacalor", modulo: "reportes", icono: "bi-grid-3x3-gap", texto: "Mapa de calor", disponible: true },
+      { id: "reportes", color: "naranja", icono: "bi-bar-chart", texto: "Reportes", disponible: true },
+      { id: "mapacalor", color: "verde", modulo: "reportes", icono: "bi-grid-3x3-gap", texto: "Mapa de calor", disponible: true },
     ],
    }  
 ];
@@ -100,12 +99,16 @@ export default function Layout({ pagina, onNavegar, onBuscar, onCerrarSesion, us
                     className={`side-link${pagina === enlace.id ? " active" : ""}`}
                     onClick={() => navegar(enlace.id)}
                   >
-                    <i className={`bi ${enlace.icono}`}></i>
+                    <span className={`side-ico ico-${enlace.color}`}>
+                      <i className={`bi ${enlace.icono}`}></i>
+                    </span>
                     {enlace.texto}
                   </button>
                 ) : (
                   <span key={enlace.id} className="side-link disabled" aria-disabled="true">
-                    <i className={`bi ${enlace.icono}`}></i>
+                    <span className={`side-ico ico-${enlace.color}`}>
+                      <i className={`bi ${enlace.icono}`}></i>
+                    </span>
                     {enlace.texto}
                     <span className="tag">Próximamente</span>
                   </span>
