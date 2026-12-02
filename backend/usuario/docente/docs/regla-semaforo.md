@@ -12,6 +12,12 @@ dashboard del docente, para que el cálculo sea único y se reutilice en el endp
 
 Todas las evaluaciones se expresan en una escala de **0 a 100 puntos**.
 
+**De dónde salen las evaluaciones:** de las evidencias que el docente ya revisó
+(estado `aprobada` o `corregida`). La nota es la que dejó el docente
+(`calificacion_final`) o, si no la cambió, la de la IA (`puntaje_ia`). La
+competencia es el tipo de reto del nivel. Las evidencias pendientes o rechazadas
+no cuentan, así que un alumno sale en gris hasta que se le revisa una evidencia.
+
 ## 3. Regla
 
 | Color | Promedio (redondeado) | Significado | Texto de la leyenda | Ícono sugerido | Hex |
