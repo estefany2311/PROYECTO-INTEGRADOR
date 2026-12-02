@@ -43,6 +43,10 @@ object Dependencias {
     lateinit var pronunciador: IPronunciador
         private set
 
+    // Fase 4: lo que el niño ya celebró (racha, insignias, desafíos del día)
+    lateinit var almacenCelebraciones: com.proyecto.movil.model.local.IAlmacenCelebraciones
+        private set
+
     fun iniciar(context: Context) {
         if (::almacenSesion.isInitialized) return
         almacenSesion = AlmacenSesionSeguro(context.applicationContext)
@@ -55,6 +59,7 @@ object Dependencias {
         colaEnvios = ColaEnviosWorkManager(context.applicationContext)
         pronunciador = PronunciadorTts(context.applicationContext)
         carpetaRespuestas = java.io.File(context.filesDir, "respuestas").apply { mkdirs() }
+        almacenCelebraciones = com.proyecto.movil.model.local.AlmacenCelebraciones(context.applicationContext)
         // T-314 grababa en la caché; esa carpeta ya no se usa
         java.io.File(context.cacheDir, "grabaciones").deleteRecursively()
         // Cada petición a la API lleva el token guardado (si hay sesión)

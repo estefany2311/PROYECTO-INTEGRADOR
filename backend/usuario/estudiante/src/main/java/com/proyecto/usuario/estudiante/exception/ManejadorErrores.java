@@ -86,6 +86,12 @@ public class ManejadorErrores {
         return respuesta(HttpStatus.NOT_FOUND, e.getMessage());
     }
 
+    // Premios · 409: el cofre no se abre todavía, faltan hojitas o ya tiene un protector
+    @ExceptionHandler(PremioNoDisponibleException.class)
+    public ResponseEntity<Map<String, Object>> premioNoDisponible(PremioNoDisponibleException e) {
+        return respuesta(HttpStatus.CONFLICT, e.getMessage());
+    }
+
     // Lecciones de práctica · 403: falta completar la anterior
     @ExceptionHandler(LeccionBloqueadaException.class)
     public ResponseEntity<Map<String, Object>> leccionBloqueada(LeccionBloqueadaException e) {

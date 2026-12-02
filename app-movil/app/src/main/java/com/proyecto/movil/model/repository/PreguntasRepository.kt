@@ -6,6 +6,8 @@ import com.proyecto.movil.model.ResultadoPreguntas
 import com.proyecto.movil.model.TareaPreguntas
 import com.proyecto.movil.model.remote.PreguntasApi
 import com.proyecto.movil.model.remote.RetrofitClient
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 import okhttp3.MediaType.Companion.toMediaType
 import okhttp3.MultipartBody
 import okhttp3.RequestBody.Companion.asRequestBody
@@ -35,17 +37,26 @@ class PreguntasRepository : IPreguntasRepository {
         api.responderAudio(asignacionId, preguntaId, parte)
     }
 
-    override suspend fun descargarAudio(asignacionId: Long, preguntaId: Long, destino: File): Boolean = try {
-        val respuesta = api.audio(asignacionId, preguntaId)
-        val cuerpo = respuesta.body()
-        if (respuesta.isSuccessful && cuerpo != null) {
-            destino.parentFile?.mkdirs()
-            cuerpo.byteStream().use { entrada -> destino.outputStream().use { entrada.copyTo(it) } }
-            true
-        } else false
-    } catch (e: Exception) {
-        false
-    }
+    // Con @Streaming el cuerpo se lee al copiarlo: tiene que ser fuera del hilo principal
+    override suspend fun descargarAudio(asignacionId: Long, preguntaId: Long, destino: File): Boolean =
+        withContext(Dispatchers.IO) {
+            try {
+                val respuesta = api.audio(asignacionId, preguntaId)
+                val cuerpo = respuesta.body()
+                if (respuesta.isSuccessful && cuerpo != null) {
+                    destino.parentFile?.mkdirs()
+                    cuerpo.byteStream().use { entrada -> destino.outputStream().use { entrada.copyTo(it) } }
+                    true
+                } else {
+                    android.util.Log.w(ETIQUETA, "No se pudo descargar el audio enviado: HTTP ${respuesta.code()}")
+                    false
+                }
+            } catch (e: Exception) {
+                android.util.Log.w(ETIQUETA, "No se pudo descargar el audio enviado", e)
+                destino.delete()   // no dejar un archivo a medias
+                false
+            }
+        }
 
     private suspend fun llamar(peticion: suspend () -> Response<TareaPreguntas>): ResultadoPreguntas = try {
         val respuesta = peticion()
@@ -65,6 +76,8 @@ class PreguntasRepository : IPreguntasRepository {
     }
 
     companion object {
+        private const val ETIQUETA = "PreguntasRepository"
+
         const val MENSAJE_SESION = "Tu sesión terminó. Vuelve a entrar con tu clave."
         const val MENSAJE_ERROR = "Algo salió mal. Inténtalo otra vez."
 

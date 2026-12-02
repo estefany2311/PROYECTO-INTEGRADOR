@@ -38,7 +38,7 @@ enum class Pestana(val etiqueta: String, @DrawableRes val icono: Int) {
 // Barra de arriba: avatar del niño y sus contadores (racha, estrellas, puntos), como en el mockup.
 // racha = null: todavía no se sabe (no se muestra)
 @Composable
-fun BarraAventura(nombre: String, avatarUrl: String, racha: Int?, estrellas: Int, puntos: Int) {
+fun BarraAventura(nombre: String, avatarUrl: String, racha: Int?, estrellas: Int, puntos: Int, hojas: Int? = null) {
     Column(Modifier.fillMaxWidth().background(ColoresAventura.Tarjeta)) {
         Row(
             verticalAlignment = Alignment.CenterVertically,
@@ -65,6 +65,8 @@ fun BarraAventura(nombre: String, avatarUrl: String, racha: Int?, estrellas: Int
             Spacer(Modifier.weight(1f))
             Row(horizontalArrangement = Arrangement.spacedBy(16.dp), verticalAlignment = Alignment.CenterVertically) {
                 if (racha != null) Contador(R.drawable.ic_racha, racha, Color(0xFFC2410C), "Racha de $racha días", "barra_racha")
+                // Fase 4: hojitas de eucalipto, junto a la racha (no se muestran hasta que llegan)
+                if (hojas != null) Contador(R.drawable.ic_hoja, hojas, Color(0xFF2E7D5B), "$hojas hojitas de eucalipto", "barra_hojas")
                 Contador(R.drawable.ic_estrella_llena, estrellas, Color(0xFF8A6A00), "$estrellas estrellas", "barra_estrellas")
                 Contador(R.drawable.ic_moneda, puntos, ColoresAventura.AzulBorde, "$puntos puntos", "barra_puntos")
             }

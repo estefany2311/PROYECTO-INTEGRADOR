@@ -37,6 +37,7 @@ import com.proyecto.movil.viewmodel.MensajesViewModel
 import com.proyecto.movil.viewmodel.RachaViewModel
 import com.proyecto.movil.viewmodel.TareasViewModel
 import com.proyecto.movil.viewmodel.UnidadesViewModel
+import com.proyecto.movil.viewmodel.PremiosViewModel
 import com.proyecto.movil.model.LeccionMapa
 import com.proyecto.movil.model.Unidad
 import com.proyecto.movil.model.Tarea
@@ -54,7 +55,8 @@ fun PantallaMapa(
     mensajesViewModel: MensajesViewModel = viewModel(),
     rachaViewModel: RachaViewModel = viewModel(),
     tareasViewModel: TareasViewModel = viewModel(),
-    unidadesViewModel: UnidadesViewModel = viewModel()
+    unidadesViewModel: UnidadesViewModel = viewModel(),
+    premiosViewModel: PremiosViewModel = viewModel()
 ) {
     val sesion = viewModel.sesion
     val estado by viewModel.uiState.collectAsStateWithLifecycle()
@@ -71,6 +73,18 @@ fun PantallaMapa(
         rachaViewModel.cargar()   // al volver de un reto se pide otra vez: puede haber subido
         tareasViewModel.cargar()  // para el puntito rojo de Tareas; al volver de una tarea se actualiza
         unidadesViewModel.cargar()  // secciones de práctica; al volver de una lección se abre la siguiente
+        premiosViewModel.cargar(celebrar = true)   // hojitas y, al volver de un reto, la celebración
+    }
+    val premios by premiosViewModel.premios.collectAsStateWithLifecycle()
+    val celebracion by premiosViewModel.celebracion.collectAsStateWithLifecycle()
+    val mensajePremio by premiosViewModel.mensaje.collectAsStateWithLifecycle()
+    val cofreGanado by premiosViewModel.cofreGanado.collectAsStateWithLifecycle()
+    // Si no se pudo abrir el cofre o comprar el protector, se avisa con el mismo aviso del mapa
+    LaunchedEffect(mensajePremio) {
+        mensajePremio?.let {
+            viewModel.avisar(it)
+            premiosViewModel.cerrarMensaje()
+        }
     }
     val unidades by unidadesViewModel.unidades.collectAsStateWithLifecycle()
     val habilidades by unidadesViewModel.habilidades.collectAsStateWithLifecycle()
@@ -88,6 +102,7 @@ fun PantallaMapa(
         if (pestana == Pestana.LOGROS) {
             mensajesViewModel.cargar()
             unidadesViewModel.cargarHabilidades()
+            premiosViewModel.cargar()
         }
     }
     // Y al abrir Tareas se pide la lista otra vez (el profesor pudo asignar o calificar una)
@@ -109,7 +124,8 @@ fun PantallaMapa(
                 avatarUrl = sesion?.avatarUrl ?: "",
                 racha = racha?.dias,
                 estrellas = mapa?.estrellas ?: 0,
-                puntos = mapa?.puntos ?: 0
+                puntos = mapa?.puntos ?: 0,
+                hojas = premios?.hojas
             )
             Box(Modifier.weight(1f)) {
                 val contenidoMapa = @Composable {
@@ -132,7 +148,14 @@ fun PantallaMapa(
                 when (pestana) {
                     Pestana.AVENTURA -> contenidoMapa()
                     // Sin mapa (cargando o error) se muestra lo mismo que en Aventura: carga o reintentar
-                    Pestana.LOGROS -> if (mapa != null) ContenidoLogros(mapa, mensajes, racha, habilidades) else contenidoMapa()
+                    Pestana.LOGROS -> if (mapa != null) ContenidoLogros(
+                        mapa, mensajes, racha, habilidades,
+                        premios = premios,
+                        onAbrirCofre = premiosViewModel::abrirCofre,
+                        onComprarProtector = premiosViewModel::comprarProtector,
+                        cofreGanado = cofreGanado,
+                        onAnimacionCofre = premiosViewModel::animacionCofreVista
+                    ) else contenidoMapa()
                     Pestana.TAREAS -> ContenidoTareas(
                         estado = tareas,
                         onAbrir = onAbrirTarea,
@@ -163,6 +186,9 @@ fun PantallaMapa(
             )
         }
     }
+
+    // Fase 4: al volver al mapa, el koala celebra la racha, una insignia o los desafíos del día
+    celebracion?.let { PantallaCelebracion(it, onContinuar = premiosViewModel::cerrarCelebracion) }
 
     if (preguntandoSalir) {
         DialogoSalir(

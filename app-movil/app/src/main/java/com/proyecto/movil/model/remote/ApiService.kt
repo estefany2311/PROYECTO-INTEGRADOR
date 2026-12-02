@@ -22,6 +22,8 @@ import com.proyecto.movil.model.LeccionEjercicios
 import com.proyecto.movil.model.ResultadoLeccion
 import com.proyecto.movil.model.ResultadoLeccionRequest
 import com.proyecto.movil.model.Habilidad
+import com.proyecto.movil.model.Premios
+import com.proyecto.movil.model.CompraPremio
 import com.proyecto.movil.model.TextoRecibido
 import com.proyecto.movil.model.VerificarTextoRequest
 import okhttp3.MultipartBody
@@ -55,6 +57,16 @@ interface ApiService {
     // T-219: el texto que el niño lee en el nivel (T-218). Response<> para leer el 403 y el 404
     @GET("api/estudiante/niveles/{nivelId}/lectura")
     suspend fun obtenerLectura(@Path("nivelId") nivelId: Int): Response<LecturaNivel>
+
+    // Fase 4: hojitas, desafíos, cofre, insignias y protector de racha
+    @GET("api/estudiante/premios")
+    suspend fun obtenerPremios(): Response<Premios>
+
+    @POST("api/estudiante/premios/cofre")
+    suspend fun abrirCofre(): Response<CompraPremio>
+
+    @POST("api/estudiante/premios/protector")
+    suspend fun comprarProtector(): Response<CompraPremio>
 
     // Fase 3: unidades de práctica con sus lecciones y estado
     @GET("api/estudiante/unidades")

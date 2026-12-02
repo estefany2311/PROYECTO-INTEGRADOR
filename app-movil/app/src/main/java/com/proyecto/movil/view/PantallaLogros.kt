@@ -21,6 +21,8 @@ import androidx.compose.ui.unit.sp
 import com.proyecto.movil.R
 import com.proyecto.movil.model.MapaRespuesta
 import com.proyecto.movil.model.Habilidad
+import com.proyecto.movil.model.Premios
+import com.proyecto.movil.view.componentes.SeccionPremios
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import com.proyecto.movil.model.MensajeDocente
@@ -44,7 +46,13 @@ fun ContenidoLogros(
     mapa: MapaRespuesta,
     mensajes: List<MensajeDocente> = emptyList(),
     racha: Racha? = null,
-    habilidades: List<Habilidad> = emptyList()
+    habilidades: List<Habilidad> = emptyList(),
+    // Fase 4: desafíos, cofre, insignias y protector (null si no llegaron: no se muestran)
+    premios: Premios? = null,
+    onAbrirCofre: () -> Unit = {},
+    onComprarProtector: () -> Unit = {},
+    cofreGanado: Int? = null,
+    onAnimacionCofre: () -> Unit = {}
 ) {
     Column(
         Modifier
@@ -61,6 +69,8 @@ fun ContenidoLogros(
             Dato(R.drawable.ic_estrella_llena, mapa.estrellas, "estrellas", ColoresAventura.AmarilloSuave, ColoresAventura.Amarillo, Modifier.weight(1f).testTag("logro_estrellas"))
             Dato(R.drawable.ic_moneda, mapa.puntos, "puntos", Color(0xFFE2F1FB), ColoresAventura.Azul, Modifier.weight(1f).testTag("logro_puntos"))
         }
+
+        premios?.let { SeccionPremios(it, onAbrirCofre, onComprarProtector, cofreGanado, onAnimacionCofre) }
 
         MensajesProfesor(mensajes)
 
