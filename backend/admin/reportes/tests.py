@@ -1,14 +1,11 @@
 from unittest import mock
 from datetime import date, timedelta
 from django.db import connection
-from io import StringIO
 from io import BytesIO
 
 import openpyxl
 from pypdf import PdfReader
 
-from django.core.management import call_command
-from django.core.management.base import CommandError
 from django.test import TestCase
 
 from rest_framework import status
@@ -23,9 +20,21 @@ TABLAS = [
     'CREATE TABLE IF NOT EXISTS aula (id BIGINT PRIMARY KEY, nombre VARCHAR(100), docente_id BIGINT)',
     'CREATE TABLE IF NOT EXISTS estudiante (id BIGINT PRIMARY KEY, nombres VARCHAR(100), apellidos VARCHAR(100),'
     ' aula_id BIGINT, grado_id SMALLINT, activo BOOLEAN DEFAULT TRUE)',
-    'CREATE TABLE IF NOT EXISTS evaluacion (id BIGSERIAL PRIMARY KEY, estudiante_id BIGINT,'
-    ' competencia VARCHAR(20), puntaje SMALLINT, evaluado_en TIMESTAMP DEFAULT NOW())',
+    'CREATE TABLE IF NOT EXISTS nivel (id SMALLINT PRIMARY KEY, tipo_reto VARCHAR(20))',
+    'CREATE TABLE IF NOT EXISTS evidencia (id BIGSERIAL PRIMARY KEY, estudiante_id BIGINT, nivel_id SMALLINT,'
+    ' estado_revision VARCHAR(15) DEFAULT \'pendiente\', puntaje_ia SMALLINT, calificacion_final SMALLINT,'
+    ' creado_en TIMESTAMP DEFAULT NOW(), revisado_en TIMESTAMP)',
+    "INSERT INTO nivel VALUES (1, 'lectura'), (2, 'escritura'), (3, 'oralidad') ON CONFLICT DO NOTHING",
 ]
+NIVEL_DE = {'lectura': 1, 'escritura': 2, 'oralidad': 3}
+
+
+def agregar_notas(filas, estado='aprobada'):
+    """Evidencias ya revisadas por el docente: (alumno, competencia, nota). La nota queda como la de la IA."""
+    with connection.cursor() as c:
+        for estudiante_id, competencia, puntaje in filas:
+            c.execute('INSERT INTO evidencia (estudiante_id, nivel_id, estado_revision, puntaje_ia, revisado_en) '
+                      'VALUES (%s, %s, %s, %s, NOW())', [estudiante_id, NIVEL_DE[competencia], estado, puntaje])
 
 
 class ConsultasAgregacionTests(TestCase):
@@ -55,12 +64,12 @@ class ConsultasAgregacionTests(TestCase):
                 (4, 'Juan', 'C', 102, 4, TRUE),   -- sin notas    → sin evaluar
                 (5, 'Inés', 'P', 101, 2, FALSE)   -- inactivo     → no cuenta
             """)
-            c.execute("""INSERT INTO evaluacion (estudiante_id, competencia, puntaje) VALUES
-                (1, 'lectura', 80), (1, 'escritura', 70),
-                (2, 'lectura', 60), (2, 'oralidad', 40),
-                (3, 'lectura', 30),
-                (5, 'lectura', 100)
-            """)
+        agregar_notas([
+            (1, 'lectura', 80), (1, 'escritura', 70),
+            (2, 'lectura', 60), (2, 'oralidad', 40),
+            (3, 'lectura', 30),
+            (5, 'lectura', 100),
+        ])
 
     def por_competencia(self, **filtros):
         return {r['competencia']: r for r in consultas.promedio_por_competencia(**filtros)}
@@ -146,55 +155,49 @@ class ConsultasAgregacionTests(TestCase):
 
 
 
-class CargarDatosReportesTests(TestCase):
-    """T-265: comando que carga y borra evaluaciones de prueba."""
+class ReglaNotasEvidenciaTests(TestCase):
+    """Las notas salen de las evidencias revisadas, con la regla del dashboard docente."""
 
     def setUp(self):
+        ConsultasAgregacionTests.setUp(self)
         with connection.cursor() as c:
-            for sql in TABLAS:
-                c.execute(sql)
-            c.execute('INSERT INTO aula VALUES (201, %s, NULL)', ['Aula prueba'])
-            c.execute("""INSERT INTO estudiante (id, nombres, apellidos, aula_id, grado_id, activo) VALUES
-                (11, 'A', 'A', 201, 1, TRUE), (12, 'B', 'B', 201, 1, TRUE),
-                (13, 'C', 'C', 201, 1, TRUE), (14, 'D', 'D', 201, 1, FALSE)""")
-            # Una evaluación "real" de la app, que el comando nunca debe tocar
-            c.execute("INSERT INTO evaluacion (estudiante_id, competencia, puntaje, evaluado_en) "
-                      "VALUES (11, 'lectura', 99, '2026-10-01 10:00:00')")
+            c.execute("INSERT INTO estudiante (id, nombres, apellidos, aula_id, grado_id, activo) "
+                      "VALUES (8, 'Eva', 'S', 102, 4, TRUE)")
 
-    def contar(self, where='TRUE'):
+    def lectura_de_eva(self):
+        return consultas.promedio_por_competencia(aula_id=102)[0]   # lectura de Rosa (30) y Eva
+
+    def test_pendientes_y_rechazadas_no_cuentan(self):
+        agregar_notas([(8, 'lectura', 90)], estado='pendiente')
+        agregar_notas([(8, 'lectura', 90)], estado='rechazada')
+        self.assertEqual(self.lectura_de_eva()['evaluaciones'], 1)   # solo la de Rosa
+
+    def test_corregida_cuenta_con_la_nota_del_docente(self):
         with connection.cursor() as c:
-            c.execute(f'SELECT COUNT(*) FROM evaluacion WHERE {where}')
-            return c.fetchone()[0]
+            c.execute("INSERT INTO evidencia (estudiante_id, nivel_id, estado_revision, puntaje_ia, calificacion_final) "
+                      "VALUES (8, 1, 'corregida', 40, 90)")
+        lectura = self.lectura_de_eva()
+        self.assertEqual((lectura['evaluaciones'], lectura['promedio']), (2, 60.0))   # (30 + 90) / 2
 
-    def cargar(self, *args):
-        call_command('cargar_datos_reportes', *args, stdout=StringIO())
+    def test_sin_nota_del_docente_usa_la_de_la_ia(self):
+        agregar_notas([(8, 'lectura', 70)])
+        self.assertEqual(self.lectura_de_eva()['promedio'], 50.0)   # (30 + 70) / 2
 
-    def test_carga_9_evaluaciones_por_alumno_activo(self):
-        self.cargar()
-        self.assertEqual(self.contar("evaluado_en::time = '07:26:05'"), 3 * 9)  # 3 activos x 3 competencias x 3
+    def test_sin_ninguna_nota_no_cuenta(self):
+        agregar_notas([(8, 'lectura', None)])
+        self.assertEqual(self.lectura_de_eva()['evaluaciones'], 1)
 
-    def test_el_semaforo_muestra_los_tres_colores(self):
-        self.cargar()
-        semaforo = consultas.alumnos_por_semaforo(aula_id=201)
-        self.assertEqual((semaforo['verde'] + semaforo['amarillo'] + semaforo['rojo']), 3)
-        self.assertGreaterEqual(semaforo['rojo'], 1)
+    def test_la_competencia_sale_del_tipo_de_reto_del_nivel(self):
+        agregar_notas([(8, 'oralidad', 80)])
+        oralidad = consultas.promedio_por_competencia(aula_id=102)[2]
+        self.assertEqual((oralidad['competencia'], oralidad['promedio']), ('oralidad', 80.0))
 
-    def test_correrlo_dos_veces_no_duplica(self):
-        self.cargar()
-        self.cargar()
-        self.assertEqual(self.contar("evaluado_en::time = '07:26:05'"), 27)
-
-    def test_borrar_quita_solo_los_datos_de_prueba(self):
-        self.cargar()
-        self.cargar('--borrar')
-        self.assertEqual(self.contar(), 1)  # queda solo la evaluación "real"
-
-    @mock.patch('reportes.management.commands.cargar_datos_reportes.tablas_disponibles', return_value=False)
-    def test_sin_tablas_muestra_un_error_claro(self, _tablas):
-        with self.assertRaises(CommandError):
-            self.cargar()
-
-
+    def test_sin_fecha_de_revision_usa_la_de_envio(self):
+        with connection.cursor() as c:
+            c.execute("INSERT INTO evidencia (estudiante_id, nivel_id, estado_revision, puntaje_ia, creado_en) "
+                      "VALUES (8, 1, 'aprobada', 70, '2026-10-01 10:00:00')")
+        dia = date(2026, 10, 1)
+        self.assertEqual(consultas.promedio_por_competencia(aula_id=102, desde=dia, hasta=dia)[0]['evaluaciones'], 1)
 
 
 class ReporteColegiosAPITests(APITestCase):
@@ -312,8 +315,7 @@ class CalculosAgregacionTests(TestCase):
         # 49 y 50 → promedio 49.5: es rojo, aunque redondeado parecería 50
         self.ejecutar("INSERT INTO estudiante (id, nombres, apellidos, aula_id, grado_id, activo) "
                       "VALUES (6, 'Pedro', 'R', 101, 2, TRUE)")
-        self.ejecutar("INSERT INTO evaluacion (estudiante_id, competencia, puntaje) "
-                      "VALUES (6, 'lectura', 49), (6, 'escritura', 50)")
+        agregar_notas([(6, 'lectura', 49), (6, 'escritura', 50)])
         self.assertEqual(consultas.alumnos_por_semaforo(aula_id=101)['rojo'], 1)
         self.assertEqual(self.por_colegio()['IE Ccollpa']['semaforo']['rojo'], 1)
 
@@ -338,7 +340,7 @@ class CalculosAgregacionTests(TestCase):
         self.ejecutar('INSERT INTO aula VALUES (103, %s, %s)', ['Aula suelta', 99999])
         self.ejecutar("INSERT INTO estudiante (id, nombres, apellidos, aula_id, grado_id, activo) "
                       "VALUES (7, 'Sara', 'L', 103, 3, TRUE)")
-        self.ejecutar("INSERT INTO evaluacion (estudiante_id, competencia, puntaje) VALUES (7, 'lectura', 90)")
+        agregar_notas([(7, 'lectura', 90)])
         # En el total general sí cuenta...
         self.assertEqual(consultas.alumnos_por_semaforo()['verde'], 2)
         # ...pero no aparece en ningún colegio ni en sus aulas
@@ -504,8 +506,8 @@ def poner_fechas():
     """Cada evaluación de los datos de T-264 recibe una fecha fija."""
     with connection.cursor() as c:
         for estudiante_id, competencia, fecha in FECHAS:
-            c.execute('UPDATE evaluacion SET evaluado_en = %s WHERE estudiante_id = %s AND competencia = %s',
-                      [fecha, estudiante_id, competencia])
+            c.execute('UPDATE evidencia SET revisado_en = %s WHERE estudiante_id = %s AND nivel_id = %s',
+                      [fecha, estudiante_id, NIVEL_DE[competencia]])
 
 
 class FiltrosConsultasTests(TestCase):
