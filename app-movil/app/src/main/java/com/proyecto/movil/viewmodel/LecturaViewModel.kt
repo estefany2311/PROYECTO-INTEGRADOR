@@ -39,22 +39,36 @@ class LecturaViewModel(
         if (_indiceTamano.value > 0) _indiceTamano.value--
     }
 
+    private var asignacionId: Long? = null
+
     fun cargar(nivelId: Int) {
         this.nivelId = nivelId
+        this.asignacionId = null
         _uiState.value = LecturaUiState.Cargando
-        viewModelScope.launch {
-            _uiState.value = when (val r = repository.obtenerLectura(nivelId)) {
-                is ResultadoLectura.Exito -> LecturaUiState.Exito(r.lectura)
-                is ResultadoLectura.Bloqueado ->
-                    LecturaUiState.Error(MapaViewModel.mensajeNivelBloqueado(r.nivelAnterior), puedeReintentar = false)
-                ResultadoLectura.SinLectura -> LecturaUiState.Error(MENSAJE_SIN_LECTURA, puedeReintentar = false)
-                ResultadoLectura.SesionVencida -> LecturaUiState.Error(MENSAJE_SESION_VENCIDA, puedeReintentar = false)
-                ResultadoLectura.ErrorConexion -> LecturaUiState.Error(MENSAJE_SIN_CONEXION, puedeReintentar = true)
-            }
-        }
+        viewModelScope.launch { _uiState.value = estadoDe(repository.obtenerLectura(nivelId)) }
+    }
+
+    // Pestaña Tareas: el texto de esa tarea, aunque no sea el nivel que toca en el mapa
+    fun cargarTarea(asignacionId: Long) {
+        if (this.asignacionId == asignacionId && _uiState.value is LecturaUiState.Exito) return   // al girar la tablet
+        this.asignacionId = asignacionId
+        this.nivelId = null
+        _uiState.value = LecturaUiState.Cargando
+        viewModelScope.launch { _uiState.value = estadoDe(repository.obtenerLecturaDeTarea(asignacionId)) }
+    }
+
+    private fun estadoDe(r: ResultadoLectura): LecturaUiState = when (r) {
+        is ResultadoLectura.Exito -> LecturaUiState.Exito(r.lectura)
+        is ResultadoLectura.Bloqueado ->
+            LecturaUiState.Error(MapaViewModel.mensajeNivelBloqueado(r.nivelAnterior), puedeReintentar = false)
+        ResultadoLectura.SinLectura -> LecturaUiState.Error(MENSAJE_SIN_LECTURA, puedeReintentar = false)
+        ResultadoLectura.SesionVencida -> LecturaUiState.Error(MENSAJE_SESION_VENCIDA, puedeReintentar = false)
+        ResultadoLectura.ErrorConexion -> LecturaUiState.Error(MENSAJE_SIN_CONEXION, puedeReintentar = true)
+        is ResultadoLectura.TareaCerrada -> LecturaUiState.Error(r.mensaje ?: MENSAJE_TAREA_CERRADA, puedeReintentar = false)
     }
 
     fun reintentar() {
+        asignacionId?.let { cargarTarea(it); return }
         nivelId?.let { cargar(it) }
     }
 
@@ -66,5 +80,6 @@ class LecturaViewModel(
         const val MENSAJE_SIN_LECTURA = "Tu profesor todavía no preparó una lectura para este nivel."
         const val MENSAJE_SIN_CONEXION = "No pudimos traer tu lectura. Intenta de nuevo."
         const val MENSAJE_SESION_VENCIDA = "Tu sesión terminó. Pide ayuda para volver a entrar."
+        const val MENSAJE_TAREA_CERRADA = "Esta tarea ya no está pendiente."
     }
 }

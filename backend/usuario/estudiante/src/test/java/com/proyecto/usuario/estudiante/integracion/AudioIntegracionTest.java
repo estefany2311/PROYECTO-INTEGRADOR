@@ -64,7 +64,7 @@ class AudioIntegracionTest {
         niveles = mock(NivelService.class);
         when(niveles.detalle(7L, 1)).thenReturn(new NivelDetalleResponse(1, 1, "Primeros pasos", "lectura", "Lee en voz alta", "desbloqueado", 0));
         LecturaRepository lecturas = mock(LecturaRepository.class);
-        when(lecturas.porId(5L)).thenReturn(Optional.of(new Lectura(5, "El cóndor", "Había una vez un cóndor.", "lectura", 2, "basica")));
+        when(lecturas.porId(7L, 5L)).thenReturn(Optional.of(new Lectura(5, "El cóndor", "Había una vez un cóndor.", "lectura", 2, "basica")));
         evidencias = mock(EvidenciaRepository.class);
         when(evidencias.crearAudio(eq(7L), eq(1), any(), any())).thenReturn(50L);
         when(evidencias.datosLectura(50L)).thenReturn(Optional.of(new DatosLectura(7L, 1, 5L, "Había una vez un cóndor.", 3_000)));
@@ -120,7 +120,7 @@ class AudioIntegracionTest {
                 .andExpect(jsonPath("$.estado").value("procesando"));
 
         assertEquals(1, audiosGuardados());
-        verify(evidencias).registrarLectura(eq(50L), eq(5L), eq("Había una vez un cóndor."), eq(3000L), anyInt(), any());
+        verify(evidencias).registrarLectura(eq(50L), eq(5L), isNull(), isNull(), isNull(), eq("Había una vez un cóndor."), eq(3000L), anyInt(), any());
         // T-424: Whisper escuchó todo el texto, así que la precisión es 100 y no hay palabras a mejorar
         verify(evidencias).guardarResultado(eq(50L), eq(ESCUCHADO), argThat(p -> p.precision() == 100 && p.aprobado()), any(), any());
         verify(evidencias).copiarAEvidencia(50L, "Había una vez un cóndor", 100, "");

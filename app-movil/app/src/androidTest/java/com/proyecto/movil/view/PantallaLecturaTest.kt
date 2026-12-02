@@ -104,6 +104,29 @@ class PantallaLecturaTest {
         composeRule.onNodeWithTag("aviso_sigue_leyendo").assertDoesNotExist()
     }
 
+    // Tarea del docente: etiqueta amarilla con su plazo; una lectura normal no la muestra
+    @Test
+    fun unaTareaDelProfesorMuestraLaEtiquetaConSuPlazo() {
+        mostrar(LecturaUiState.Exito(corta.copy(asignadaPorDocente = true, fechaLimite = "2026-12-05")))
+
+        composeRule.onNodeWithTag("etiqueta_tarea_profesor").assertIsDisplayed()
+        composeRule.onNodeWithText("Tarea de tu profesor · hasta el 5 dic").assertIsDisplayed()
+    }
+
+    @Test
+    fun unaTareaSinPlazoMuestraSoloLaEtiqueta() {
+        mostrar(LecturaUiState.Exito(corta.copy(asignadaPorDocente = true)))
+
+        composeRule.onNodeWithText("Tarea de tu profesor").assertIsDisplayed()
+    }
+
+    @Test
+    fun unaLecturaNormalNoMuestraLaEtiqueta() {
+        mostrar(LecturaUiState.Exito(corta))
+
+        composeRule.onNodeWithTag("etiqueta_tarea_profesor").assertDoesNotExist()
+    }
+
     @Test
     fun sinConexionSePuedeReintentar() {
         mostrar(LecturaUiState.Error(LecturaViewModel.MENSAJE_SIN_CONEXION, puedeReintentar = true))

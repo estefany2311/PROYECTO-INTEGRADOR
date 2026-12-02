@@ -1,7 +1,6 @@
 package com.proyecto.movil.view
 
 import androidx.compose.ui.test.assertIsDisplayed
-import androidx.compose.ui.test.assertTextEquals
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithTag
@@ -56,35 +55,37 @@ class PantallaMapaTest {
     }
 
     @Test
-    fun elResumenMuestraElAvanceYLosPuntos() {
+    fun laTarjetaMuestraElAvance() {
         mostrar(MapaUiState.Exito(mapa))
 
         composeRule.onNodeWithText("Completaste 1 de 6 niveles").assertIsDisplayed()
-        composeRule.onNodeWithText("10 puntos").assertIsDisplayed()
     }
 
-    // T-304 (US-09): la cabecera muestra estrellas y puntos por separado
+    // Estrellas y puntos ya no se repiten en el mapa: están en la barra de arriba (MenuAventuraTest)
     @Test
-    fun laCabeceraMuestraEstrellasYPuntos() {
+    fun elMapaNoRepiteLosContadores() {
         mostrar(MapaUiState.Exito(mapa))
 
-        composeRule.onNodeWithTag("contador_estrellas").assertTextEquals("6 estrellas")
-        composeRule.onNodeWithTag("contador_puntos").assertTextEquals("10 puntos")
+        composeRule.onNodeWithTag("contador_estrellas").assertDoesNotExist()
+        composeRule.onNodeWithTag("contador_puntos").assertDoesNotExist()
+    }
+
+    // El primer nivel disponible es el actual: lleva "¡Empieza aquí!" y el koala al costado
+    @Test
+    fun elNivelActualTieneLaBurbujaYElKoala() {
+        val conActual = mapa.copy(niveles = mapa.niveles.map { if (it.orden == 2) it.copy(estado = "desbloqueado") else it })
+        mostrar(MapaUiState.Exito(conActual))
+
+        composeRule.onNodeWithText("¡Empieza aquí!").assertIsDisplayed()
+        composeRule.onNodeWithTag("koala_mapa").assertExists()
     }
 
     @Test
-    fun conUnaSolaEstrellaSeEscribeEnSingular() {
-        mostrar(MapaUiState.Exito(mapa.copy(estrellas = 1, puntos = 1)))
+    fun sinNivelDisponibleNoHayBurbuja() {
+        mostrar(MapaUiState.Exito(mapa))
 
-        composeRule.onNodeWithTag("contador_estrellas").assertTextEquals("1 estrella")
-        composeRule.onNodeWithTag("contador_puntos").assertTextEquals("1 punto")
-    }
-
-    @Test
-    fun alumnoSinEstrellasTodaviaVeCero() {
-        mostrar(MapaUiState.Exito(mapa.copy(estrellas = 0)))
-
-        composeRule.onNodeWithTag("contador_estrellas").assertTextEquals("0 estrellas")
+        composeRule.onNodeWithTag("empieza_aqui").assertDoesNotExist()
+        composeRule.onNodeWithTag("koala_mapa").assertExists()
     }
 
     // Los 6 niveles están en el recorrido (los de abajo se ven al deslizar)

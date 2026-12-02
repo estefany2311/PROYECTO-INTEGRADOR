@@ -5,6 +5,8 @@ import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
@@ -23,6 +25,7 @@ import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
@@ -100,26 +103,39 @@ fun ContenidoPin(
         horizontalAlignment = Alignment.CenterHorizontally
     ) {
         TextButton(onClick = onVolver, modifier = Modifier.align(Alignment.Start)) {
-            Text("←  No soy yo", fontSize = 20.sp, color = ColoresAventura.TextoOscuro)
+            Text("←  No soy yo", fontSize = 18.sp, fontWeight = FontWeight.ExtraBold, color = ColoresAventura.TextoSuave)
         }
 
-        AsyncImage(
-            model = avatarUrl,
-            contentDescription = "Avatar de $nombre",
-            modifier = Modifier
-                .size(120.dp)
+        // Avatar redondo con relieve naranja (como las tarjetas de "¿Quién eres?")
+        Box(
+            Modifier
+                .size(116.dp)
                 .clip(CircleShape)
-                .background(ColoresAventura.Naranja)
-        )
-        Spacer(Modifier.height(12.dp))
+                .background(ColoresAventura.NaranjaBorde)
+                .padding(bottom = 6.dp),
+            contentAlignment = Alignment.TopCenter
+        ) {
+            Box(
+                Modifier.size(110.dp).clip(CircleShape).background(ColoresAventura.Naranja),
+                contentAlignment = Alignment.Center
+            ) {
+                Text(nombre.take(1).uppercase(), fontSize = 44.sp, fontWeight = FontWeight.Black, color = Color(0xFF2B1A00))
+                AsyncImage(
+                    model = avatarUrl,
+                    contentDescription = "Avatar de $nombre",
+                    modifier = Modifier.fillMaxSize().clip(CircleShape)
+                )
+            }
+        }
+        Spacer(Modifier.height(14.dp))
 
         Text(
             "Hola, $nombre",
-            fontSize = 32.sp,
-            fontWeight = FontWeight.Bold,
+            fontSize = 30.sp,
+            fontWeight = FontWeight.Black,
             color = ColoresAventura.TextoOscuro
         )
-        Text("Escribe tu clave secreta", fontSize = 22.sp, color = ColoresAventura.TextoOscuro)
+        Text("Escribe tu clave secreta", fontSize = 20.sp, fontWeight = FontWeight.Bold, color = ColoresAventura.TextoSuave)
         Spacer(Modifier.height(24.dp))
 
         CirculosPin(
@@ -132,12 +148,12 @@ fun ContenidoPin(
         // Altura fija para que el teclado no salte cuando aparece o desaparece el mensaje
         Box(Modifier.heightIn(min = 56.dp), contentAlignment = Alignment.Center) {
             when {
-                estado.verificando -> CircularProgressIndicator(color = ColoresAventura.Naranja)
+                estado.verificando -> CircularProgressIndicator(color = ColoresAventura.Turquesa, trackColor = ColoresAventura.Linea)
                 estado.sesion != null -> Text(
                     "¡Muy bien, ${estado.sesion.nombre}!",
-                    color = ColoresAventura.Turquesa,
+                    color = ColoresAventura.TurquesaTexto,
                     fontSize = 22.sp,
-                    fontWeight = FontWeight.Bold
+                    fontWeight = FontWeight.Black
                 )
                 estado.mensajeError != null -> TarjetaError(
                     titulo = estado.mensajeError,
@@ -149,7 +165,7 @@ fun ContenidoPin(
         Spacer(Modifier.height(16.dp))
 
         FILAS_TECLADO.forEach { fila ->
-            Row(horizontalArrangement = Arrangement.spacedBy(20.dp)) {
+            Row(horizontalArrangement = Arrangement.spacedBy(16.dp)) {
                 fila.forEach { tecla ->
                     when (tecla) {
                         TECLA_VACIA -> Spacer(Modifier.size(96.dp))
@@ -158,7 +174,7 @@ fun ContenidoPin(
                     }
                 }
             }
-            Spacer(Modifier.height(20.dp))
+            Spacer(Modifier.height(14.dp))
         }
     }
 }
@@ -174,22 +190,22 @@ private fun TarjetaError(titulo: String, detalle: String?, tipo: TipoError?) {
     Row(
         verticalAlignment = Alignment.CenterVertically,
         modifier = Modifier
-            .clip(RoundedCornerShape(20.dp))
-            .background(color.copy(alpha = 0.12f))
-            .border(3.dp, color, RoundedCornerShape(20.dp))
-            .padding(horizontal = 20.dp, vertical = 12.dp)
+            .clip(RoundedCornerShape(16.dp))
+            .background(color.copy(alpha = 0.14f))
+            .border(2.dp, color, RoundedCornerShape(16.dp))
+            .padding(horizontal = 18.dp, vertical = 10.dp)
             .testTag("aviso_pin")
     ) {
         Column {
             Text(
                 titulo,
                 color = color,
-                fontSize = 20.sp,
-                fontWeight = FontWeight.Bold,
+                fontSize = 19.sp,
+                fontWeight = FontWeight.Black,
                 textAlign = TextAlign.Start
             )
             if (detalle != null) {
-                Text(detalle, color = ColoresAventura.TextoOscuro, fontSize = 20.sp)
+                Text(detalle, color = ColoresAventura.TextoOscuro, fontSize = 18.sp, fontWeight = FontWeight.Bold)
             }
         }
     }
@@ -210,7 +226,9 @@ private fun CirculosPin(cantidadEscrita: Int, sacudidas: Int = 0, enError: Boole
         PASOS_SACUDIDA.forEach { x -> desplazamiento.animateTo(x, tween(durationMillis = 70)) }
     }
 
-    val colorLleno = if (enError) ColoresAventura.Rojo else ColoresAventura.TextoOscuro
+    // Llenos: amarillo con su borde; vacíos: blancos con borde suave; en error: rojos
+    val colorLleno = if (enError) ColoresAventura.Rojo else ColoresAventura.Amarillo
+    val bordeLleno = if (enError) ColoresAventura.Rojo else ColoresAventura.AmarilloBorde
     Row(
         horizontalArrangement = Arrangement.spacedBy(20.dp),
         modifier = Modifier
@@ -225,14 +243,14 @@ private fun CirculosPin(cantidadEscrita: Int, sacudidas: Int = 0, enError: Boole
                 Modifier
                     .size(32.dp)
                     .clip(CircleShape)
-                    .background(if (i < cantidadEscrita) colorLleno else Color.White)
-                    .border(3.dp, colorLleno, CircleShape)
+                    .background(if (i < cantidadEscrita) colorLleno else ColoresAventura.Tarjeta)
+                    .border(3.dp, if (i < cantidadEscrita) bordeLleno else ColoresAventura.Gris, CircleShape)
             )
         }
     }
 }
 
-// Tecla redonda y grande (96dp) para dedos pequeños
+// Tecla grande (96dp) para dedos pequeños: blanca con relieve, se hunde al tocarla
 @Composable
 private fun Tecla(
     texto: String,
@@ -241,22 +259,36 @@ private fun Tecla(
     habilitada: Boolean,
     onClick: () -> Unit
 ) {
+    val toques = remember { MutableInteractionSource() }
+    val presionada by toques.collectIsPressedAsState()
+    val relieve = 6.dp
+    val forma = RoundedCornerShape(24.dp)
     Box(
         modifier = Modifier
             .size(96.dp)
-            .clip(CircleShape)
-            .background(Color.White)
-            .clickable(enabled = habilitada, onClick = onClick)
+            .clip(forma)
+            .background(if (habilitada) ColoresAventura.Linea else ColoresAventura.Bloqueado)
+            .clickable(interactionSource = toques, indication = null, enabled = habilitada, role = Role.Button, onClick = onClick)
             .semantics { contentDescription = descripcion }
             .testTag(tag),
-        contentAlignment = Alignment.Center
+        contentAlignment = Alignment.TopCenter
     ) {
-        Text(
-            texto,
-            fontSize = 40.sp,
-            fontWeight = FontWeight.Bold,
-            color = if (habilitada) ColoresAventura.TextoOscuro else ColoresAventura.Gris
-        )
+        Box(
+            Modifier
+                .offset(y = if (presionada) relieve else 0.dp)
+                .size(96.dp, 96.dp - relieve)
+                .clip(forma)
+                .background(if (habilitada) ColoresAventura.Tarjeta else ColoresAventura.Bloqueado)
+                .border(2.dp, ColoresAventura.Linea, forma),
+            contentAlignment = Alignment.Center
+        ) {
+            Text(
+                texto,
+                fontSize = 36.sp,
+                fontWeight = FontWeight.Black,
+                color = if (habilitada) ColoresAventura.TextoOscuro else ColoresAventura.BloqueadoIcono
+            )
+        }
     }
 }
 

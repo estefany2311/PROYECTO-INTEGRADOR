@@ -48,6 +48,11 @@ class MapaViewModel(
         _aviso.value = mensajeNivelBloqueado(anterior?.nombre)
     }
 
+    // Fase 3: una lección de práctica bloqueada usa el mismo aviso que un nivel
+    fun avisar(mensaje: String) {
+        _aviso.value = mensaje
+    }
+
     fun cerrarAviso() {
         _aviso.value = null
     }

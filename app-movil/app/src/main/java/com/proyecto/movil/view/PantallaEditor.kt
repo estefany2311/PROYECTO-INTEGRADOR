@@ -9,17 +9,21 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.KeyboardOptions
-import androidx.compose.material3.Button
-import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.AlertDialog
+import com.proyecto.movil.view.componentes.BotonAventura
+import com.proyecto.movil.view.componentes.EstiloBoton
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -31,11 +35,13 @@ import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.TextRange
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.text.input.TextFieldValue
 import androidx.compose.ui.text.intl.LocaleList
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.tooling.preview.Preview
@@ -46,15 +52,19 @@ import com.proyecto.movil.R
 import com.proyecto.movil.model.ConsignaNivel
 import com.proyecto.movil.model.ErrorOrtografico
 import com.proyecto.movil.model.contarPalabras
+import com.proyecto.movil.model.reemplazarPalabra
 import com.proyecto.movil.ui.theme.AppMovilTheme
 import com.proyecto.movil.ui.theme.ColoresAventura
 import com.proyecto.movil.viewmodel.ConsignaUiState
 import com.proyecto.movil.viewmodel.ConsignaViewModel
 import com.proyecto.movil.viewmodel.EditorViewModel
+import com.proyecto.movil.viewmodel.EnvioTextoUiState
 import com.proyecto.movil.viewmodel.EstadoGuardado
 import com.proyecto.movil.view.componentes.SubrayarErrores
 import com.proyecto.movil.view.componentes.CabeceraEscritura
 import com.proyecto.movil.view.componentes.ErrorConsigna
+import com.proyecto.movil.view.componentes.Koala
+import com.proyecto.movil.view.componentes.MenuSugerencias
 
 //T-323 (US-18): el niño escribe su texto con letra grande. Se abre con "Empezar a escribir" (T-321)
  //Teclado en español y SIN autocorrector: lo que se evalúa es cómo escribe el niño, así que la tablet
@@ -64,7 +74,7 @@ import com.proyecto.movil.view.componentes.ErrorConsigna
 fun PantallaEditor(
     nivelId: Int,
     onVolver: () -> Unit,
-    onEnviar: (String) -> Unit,
+    onVolverAlMapa: () -> Unit,
     consignaViewModel: ConsignaViewModel = viewModel(),
     editorViewModel: EditorViewModel = viewModel()
 ) {
@@ -73,6 +83,7 @@ fun PantallaEditor(
     val guardado by editorViewModel.guardado.collectAsStateWithLifecycle()
     val errores by editorViewModel.errores.collectAsStateWithLifecycle()
     val sinRevisar by editorViewModel.sinRevisar.collectAsStateWithLifecycle()
+    val envio by editorViewModel.envio.collectAsStateWithLifecycle()
 
     LaunchedEffect(nivelId) {
         consignaViewModel.cargar(nivelId)
@@ -84,11 +95,17 @@ fun PantallaEditor(
         texto = texto,
         onEscribir = editorViewModel::escribir,
         onVolver = onVolver,
-        onEnviar = { onEnviar(texto) },
+        onEnviar = editorViewModel::pedirEnviar,
         onReintentar = consignaViewModel::reintentar,
         guardado = guardado,
         errores = errores,
-        sinRevisar = sinRevisar
+        sinRevisar = sinRevisar,
+        envio = envio,
+        onConfirmarEnvio = editorViewModel::confirmarEnvio,
+        onCancelarEnvio = editorViewModel::cancelarEnvio,
+        onVolverAlMapa = onVolverAlMapa,
+        onElegirSugerencia = editorViewModel::elegirSugerencia,
+        onReintentarEnvio = editorViewModel::reintentarEnvio
     )
 }
 
@@ -103,8 +120,16 @@ fun ContenidoEditor(
     onReintentar: () -> Unit,
     guardado: EstadoGuardado = EstadoGuardado.NADA,
     errores: List<ErrorOrtografico> = emptyList(),
-    sinRevisar: Boolean = false
+    sinRevisar: Boolean = false,
+    envio: EnvioTextoUiState = EnvioTextoUiState.Escribiendo,      // T-435
+    onConfirmarEnvio: () -> Unit = {},
+    onCancelarEnvio: () -> Unit = {},
+    onVolverAlMapa: () -> Unit = {},
+    onElegirSugerencia: (ErrorOrtografico, String) -> Unit = { _, _ -> },  // T-366/T-367
+    onReintentarEnvio: () -> Unit = {}                                      // T-437
 ) {
+    // T-435: antes de enviar se confirma, porque después ya no podrá cambiar su texto
+    if (envio is EnvioTextoUiState.Confirmando) DialogoConfirmarEnvio(onConfirmarEnvio, onCancelarEnvio)
     Column(
         Modifier
             .fillMaxSize()
@@ -115,13 +140,23 @@ fun ContenidoEditor(
 
         when (consigna) {
             is ConsignaUiState.Cargando -> Box(Modifier.fillMaxWidth().padding(48.dp), contentAlignment = Alignment.Center) {
-                CircularProgressIndicator(Modifier.size(64.dp).testTag("cargando_editor"))
+                CircularProgressIndicator(
+                    color = ColoresAventura.Naranja, trackColor = ColoresAventura.Linea, strokeWidth = 7.dp,
+                    modifier = Modifier.size(64.dp).testTag("cargando_editor")
+                )
             }
             // Sin consigna no tiene sentido escribir: se muestra el mismo error que en la pantalla de consigna
             is ConsignaUiState.Error -> Column(Modifier.fillMaxWidth().padding(24.dp), horizontalAlignment = Alignment.CenterHorizontally) {
                 ErrorConsigna(consigna, onReintentar, onVolver)
             }
-            is ConsignaUiState.Exito -> Hoja(consigna.consigna, texto, guardado, errores, sinRevisar, onEscribir, onEnviar)
+            is ConsignaUiState.Exito -> when (envio) {
+                is EnvioTextoUiState.Enviado -> TextoEnviado(envio, onVolverAlMapa)
+                is EnvioTextoUiState.YaEnviado -> TextoYaEnviado(envio.texto, onVolverAlMapa)   // T-436
+                else -> Hoja(
+                    consigna.consigna, texto, guardado, errores, sinRevisar, envio,
+                    onEscribir, onEnviar, onElegirSugerencia, onReintentarEnvio
+                )
+            }
         }
     }
 }
@@ -133,9 +168,19 @@ private fun ColumnScope.Hoja(
     guardado: EstadoGuardado,
     errores: List<ErrorOrtografico>,
     sinRevisar: Boolean,
+    envio: EnvioTextoUiState,
     onEscribir: (String) -> Unit,
-    onEnviar: () -> Unit
+    onEnviar: () -> Unit,
+    onElegirSugerencia: (ErrorOrtografico, String) -> Unit,
+    onReintentarEnvio: () -> Unit
 ) {
+    // T-366: se guarda dónde está el cursor para saber qué palabra tocó el niño
+    var campo by remember { mutableStateOf(TextFieldValue(texto, TextRange(texto.length))) }
+    // Si el texto cambió desde afuera (borrador recuperado o sugerencia elegida), el cursor va al final
+    val valor = if (campo.text == texto) campo else TextFieldValue(texto, TextRange(texto.length))
+    var tocoUnaPalabra by remember { mutableStateOf(false) }
+    var cerradoPara by remember { mutableStateOf<ErrorOrtografico?>(null) }
+    val errorTocado = palabraTocada(valor, errores).takeIf { tocoUnaPalabra && it != cerradoPara }
     // Con poca altura (celular en horizontal o teclado abierto) la hoja tiene un alto fijo y todo se desliza
     BoxWithConstraints(
         Modifier
@@ -164,8 +209,19 @@ private fun ColumnScope.Hoja(
 
         // La hoja: letra grande, interlineado amplio y borde naranja como en el mockup
         BasicTextField(
-            value = texto,
-            onValueChange = onEscribir,
+            value = valor,
+            // T-436/T-437: mientras se envía o espera el internet no se cambia
+            readOnly = envio is EnvioTextoUiState.Enviando || envio is EnvioTextoUiState.EnCola,
+            onValueChange = { nuevo ->
+                // Solo un toque (mismo texto, otro lugar del cursor) abre el menú; al escribir se cierra
+                if (nuevo.text != valor.text) tocoUnaPalabra = false
+                else if (nuevo.selection != valor.selection) {
+                    tocoUnaPalabra = true
+                    cerradoPara = null     // un toque nuevo vuelve a abrir el menú aunque lo haya cerrado
+                }
+                campo = nuevo
+                if (nuevo.text != texto) onEscribir(nuevo.text)
+            },
             textStyle = TextStyle(fontSize = 30.sp, lineHeight = 46.sp, color = ColoresAventura.TextoOscuro),
             cursorBrush = SolidColor(ColoresAventura.Naranja),
             // T-331: subraya en rojo las palabras con error
@@ -180,9 +236,9 @@ private fun ColumnScope.Hoja(
             modifier = Modifier
                 .fillMaxWidth()
                 .then(if (compacto) Modifier.height(ALTO_HOJA_COMPACTA) else Modifier.weight(1f))
-                .clip(RoundedCornerShape(24.dp))
-                .background(Color.White)
-                .border(3.dp, ColoresAventura.Naranja, RoundedCornerShape(24.dp))
+                .clip(RoundedCornerShape(20.dp))
+                .background(ColoresAventura.Tarjeta)
+                .border(2.dp, ColoresAventura.Naranja, RoundedCornerShape(20.dp))
                 .semantics { contentDescription = "Escribe tu texto aquí" }
                 .testTag("campo_texto"),
             decorationBox = { campo ->
@@ -200,6 +256,22 @@ private fun ColumnScope.Hoja(
                 }
             }
         )
+        // T-366: al tocar una palabra subrayada aparecen sus sugerencias
+        errorTocado?.let { error ->
+            Spacer(Modifier.height(12.dp))
+            MenuSugerencias(
+                error = error,
+                onElegir = { sugerencia ->
+                    tocoUnaPalabra = false
+                    // T-367: el cursor queda justo después de la palabra corregida
+                    reemplazarPalabra(valor.text, error, sugerencia)?.let { nuevo ->
+                        campo = TextFieldValue(nuevo, TextRange(error.inicio + sugerencia.length))
+                    }
+                    onElegirSugerencia(error, sugerencia)
+                },
+                onCerrar = { cerradoPara = error }
+            )
+        }
         Spacer(Modifier.height(16.dp))
         // T-331: cuántas palabras tiene que revisar
         val porRevisar = remember(texto, errores) {
@@ -234,20 +306,226 @@ private fun ColumnScope.Hoja(
         val llego = palabras >= consigna.palabrasMinimas
         ContadorPalabras(palabras, consigna.palabrasMinimas, guardado)
         Spacer(Modifier.height(20.dp))
+        // T-435: si no se pudo enviar, el texto sigue en la tablet y puede volver a intentarlo
+        if (envio is EnvioTextoUiState.Error) {
+            Text(
+                envio.mensaje,
+                fontSize = 18.sp,
+                fontWeight = FontWeight.SemiBold,
+                color = ColoresAventura.Rojo,
+                modifier = Modifier
+                    .semantics { liveRegion = LiveRegionMode.Polite }
+                    .testTag("aviso_envio")
+            )
+            Spacer(Modifier.height(8.dp))
+        }
+        val enviando = envio is EnvioTextoUiState.Enviando
+        // T-437: sin internet el texto espera; se envía solo al volver la conexión o con "Intentar ahora"
+        if (envio is EnvioTextoUiState.EnCola) {
+            Text(
+                EditorViewModel.MENSAJE_EN_COLA,
+                fontSize = 18.sp,
+                fontWeight = FontWeight.SemiBold,
+                color = ColoresAventura.TextoOscuro,
+                modifier = Modifier
+                    .semantics { liveRegion = LiveRegionMode.Polite }
+                    .testTag("aviso_en_cola_texto")
+            )
+            Spacer(Modifier.height(8.dp))
+            BotonAventura(
+                "Intentar ahora", onReintentarEnvio,
+                Modifier.fillMaxWidth().testTag("boton_reintentar_texto"), estilo = EstiloBoton.Oralidad
+            )
+        } else {
         // T-324: se activa recién al llegar al mínimo de palabras de la consigna
-        Button(
+        BotonAventura(
+            texto = "Enviar mi texto",
             onClick = onEnviar,
-            enabled = llego,
-            colors = ButtonDefaults.buttonColors(
-                containerColor = ColoresAventura.Naranja,
-                disabledContainerColor = ColoresAventura.Gris
-            ),
-            shape = RoundedCornerShape(36.dp),
-            modifier = Modifier.fillMaxWidth().height(72.dp).testTag("boton_enviar_texto")
-        ) {
-            Text("Enviar mi texto", fontSize = 26.sp, fontWeight = FontWeight.Bold, color = Color.White, textAlign = TextAlign.Center)
+            modifier = Modifier.fillMaxWidth().testTag("boton_enviar_texto"),
+            estilo = EstiloBoton.Alterno,
+            enabled = llego && !enviando,
+            // Mientras envía: ruedita y "Enviando…" en el botón apagado
+            contenido = if (enviando) {
+                {
+                    CircularProgressIndicator(
+                        color = ColoresAventura.BloqueadoIcono, strokeWidth = 4.dp,
+                        modifier = Modifier.size(28.dp).testTag("enviando_texto")
+                    )
+                    Spacer(Modifier.width(12.dp))
+                    Text("Enviando…", fontSize = 20.sp, fontWeight = FontWeight.Black, color = ColoresAventura.BloqueadoIcono)
+                }
+            } else null
+        )
         }
     }
+    }
+}
+
+// T-366: el error subrayado donde está el cursor (solo si la palabra sigue en ese lugar)
+internal fun palabraTocada(valor: TextFieldValue, errores: List<ErrorOrtografico>): ErrorOrtografico? {
+    if (!valor.selection.collapsed) return null
+    val cursor = valor.selection.start
+    val texto = valor.text
+    return errores.firstOrNull { e ->
+        cursor in e.inicio..e.fin && e.fin <= texto.length && texto.substring(e.inicio, e.fin) == e.palabra
+    }
+}
+
+// T-436 (US-21): al volver a un nivel que ya envió, ve su texto pero ya no lo puede cambiar
+@Composable
+private fun ColumnScope.TextoYaEnviado(texto: String, onVolverAlMapa: () -> Unit) {
+    Column(
+        Modifier
+            .weight(1f)
+            .fillMaxWidth()
+            .verticalScroll(rememberScrollState())
+            .padding(24.dp),
+        horizontalAlignment = Alignment.CenterHorizontally
+    ) {
+        Koala(tamano = 140.dp, saludando = true)
+        Spacer(Modifier.height(16.dp))
+        Text(
+            "Ya enviaste tu texto",
+            fontSize = 30.sp,
+            fontWeight = FontWeight.Bold,
+            color = ColoresAventura.Turquesa,
+            modifier = Modifier.testTag("titulo_ya_enviado")
+        )
+        Spacer(Modifier.height(8.dp))
+        Text(
+            "Tu profesor lo va a leer. Ya no se puede cambiar.",
+            fontSize = 20.sp,
+            textAlign = TextAlign.Center,
+            color = ColoresAventura.TextoOscuro
+        )
+        Spacer(Modifier.height(20.dp))
+        Text(
+            texto,
+            fontSize = 26.sp,
+            lineHeight = 40.sp,
+            color = ColoresAventura.TextoOscuro,
+            modifier = Modifier
+                .widthIn(max = 720.dp)
+                .fillMaxWidth()
+                .clip(RoundedCornerShape(20.dp))
+                .background(ColoresAventura.Tarjeta)
+                .border(2.dp, ColoresAventura.Linea, RoundedCornerShape(20.dp))
+                .padding(24.dp)
+                .testTag("texto_ya_enviado")
+        )
+        Spacer(Modifier.height(28.dp))
+        BotonAventura(
+            "Volver al mapa", onVolverAlMapa,
+            Modifier.widthIn(max = 720.dp).fillMaxWidth().testTag("boton_volver_mapa_ya_enviado"), estilo = EstiloBoton.Exito
+        )
+    }
+}
+
+// T-435: confirmación antes de enviar
+@Composable
+private fun DialogoConfirmarEnvio(onConfirmar: () -> Unit, onCancelar: () -> Unit) {
+    AlertDialog(
+        onDismissRequest = onCancelar,
+        containerColor = ColoresAventura.Tarjeta,
+        shape = RoundedCornerShape(24.dp),
+        title = { Text("¿Enviar tu texto?", fontSize = 26.sp, fontWeight = FontWeight.Black, color = ColoresAventura.TextoOscuro) },
+        text = {
+            Text(
+                "Cuando lo envíes ya no podrás cambiarlo. Tu profesor lo va a leer.",
+                fontSize = 19.sp,
+                fontWeight = FontWeight.Bold,
+                color = ColoresAventura.TextoOscuro
+            )
+        },
+        confirmButton = {
+            BotonAventura(
+                "Sí, enviar", onConfirmar,
+                Modifier.width(170.dp).testTag("boton_confirmar_envio"), estilo = EstiloBoton.Alterno
+            )
+        },
+        dismissButton = {
+            TextButton(onClick = onCancelar, modifier = Modifier.height(56.dp).testTag("boton_cancelar_envio")) {
+                Text("Seguir escribiendo", fontSize = 18.sp, fontWeight = FontWeight.ExtraBold, color = ColoresAventura.TextoSuave)
+            }
+        },
+        modifier = Modifier.testTag("dialogo_enviar_texto")
+    )
+}
+
+// T-435: después de enviar, el koala lo felicita con su puntaje (si el backend docente respondió)
+@Composable
+private fun ColumnScope.TextoEnviado(enviado: EnvioTextoUiState.Enviado, onVolverAlMapa: () -> Unit) {
+    Column(
+        Modifier
+            .weight(1f)
+            .fillMaxWidth()
+            .verticalScroll(rememberScrollState())
+            .padding(24.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.Center
+    ) {
+        Koala(tamano = 180.dp, saludando = true)
+        Spacer(Modifier.height(20.dp))
+        Text(
+            "¡Enviaste tu texto!",
+            fontSize = 32.sp,
+            fontWeight = FontWeight.Bold,
+            color = ColoresAventura.Turquesa,
+            modifier = Modifier.testTag("titulo_texto_enviado")
+        )
+        enviado.escritura?.let { escritura ->
+            val estrellas = escritura.estrellas.coerceIn(0, 3)
+            Spacer(Modifier.height(16.dp))
+            Row(
+                horizontalArrangement = Arrangement.spacedBy(12.dp),
+                modifier = Modifier.semantics { contentDescription = "$estrellas de 3 estrellas" }.testTag("estrellas_texto")
+            ) {
+                repeat(3) { i ->
+                    Icon(
+                        painterResource(R.drawable.ic_estrella),
+                        contentDescription = null,
+                        tint = if (i < estrellas) ColoresAventura.Naranja else ColoresAventura.Gris,
+                        modifier = Modifier.size(if (i == 1) 88.dp else 72.dp)
+                    )
+                }
+            }
+            escritura.mensaje?.let {
+                Spacer(Modifier.height(12.dp))
+                Text(
+                    it,
+                    fontSize = 22.sp,
+                    textAlign = TextAlign.Center,
+                    color = ColoresAventura.TextoOscuro,
+                    modifier = Modifier.widthIn(max = 640.dp).testTag("mensaje_texto")
+                )
+            }
+        }
+        // Sin puntaje todavía: el profesor igual recibió el texto
+        if (enviado.escritura == null) {
+            Spacer(Modifier.height(12.dp))
+            Text(
+                "Tu profesor ya puede leerlo.",
+                fontSize = 22.sp,
+                color = ColoresAventura.TextoOscuro,
+                modifier = Modifier.testTag("mensaje_texto")
+            )
+        }
+        enviado.reto?.takeIf { it.siguienteRecienDesbloqueado }?.siguienteNivelNombre?.let {
+            Spacer(Modifier.height(12.dp))
+            Text(
+                "¡Desbloqueaste un nivel nuevo: $it!",
+                fontSize = 22.sp,
+                fontWeight = FontWeight.Bold,
+                textAlign = TextAlign.Center,
+                color = ColoresAventura.Naranja,
+                modifier = Modifier.testTag("nivel_desbloqueado_texto")
+            )
+        }
+        Spacer(Modifier.height(28.dp))
+        BotonAventura(
+            "Volver al mapa", onVolverAlMapa,
+            Modifier.widthIn(max = 720.dp).fillMaxWidth().testTag("boton_volver_mapa_texto"), estilo = EstiloBoton.Exito
+        )
     }
 }
 
@@ -283,7 +561,7 @@ private fun ContadorPalabras(palabras: Int, minimo: Int, guardado: EstadoGuardad
         LinearProgressIndicator(
             progress = { (palabras.toFloat() / minimo).coerceIn(0f, 1f) },
             color = if (llego) ColoresAventura.Turquesa else ColoresAventura.Naranja,
-            trackColor = Color.White,
+            trackColor = ColoresAventura.Linea,
             modifier = Modifier.fillMaxWidth().height(12.dp).clip(RoundedCornerShape(6.dp)).testTag("barra_palabras")
         )
         Spacer(Modifier.height(8.dp))

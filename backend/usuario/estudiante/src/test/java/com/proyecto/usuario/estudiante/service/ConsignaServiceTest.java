@@ -5,7 +5,6 @@ import com.proyecto.usuario.estudiante.dto.NivelDetalleResponse;
 import com.proyecto.usuario.estudiante.exception.ConsignaNoDisponibleException;
 import com.proyecto.usuario.estudiante.exception.NivelBloqueadoException;
 import com.proyecto.usuario.estudiante.model.Consigna;
-import com.proyecto.usuario.estudiante.repository.ConsignaRepository;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.InjectMocks;
@@ -17,6 +16,7 @@ import java.util.Optional;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.mockito.ArgumentMatchers.anyInt;
+import static org.mockito.ArgumentMatchers.anyLong;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
@@ -26,7 +26,7 @@ import static org.mockito.Mockito.when;
 class ConsignaServiceTest {
 
     @Mock NivelService niveles;
-    @Mock ConsignaRepository consignas;
+    @Mock ConsignaPorGrado consignas;
     @InjectMocks ConsignaService service;
 
     private static NivelDetalleResponse nivel(int id, String tipo) {
@@ -36,7 +36,7 @@ class ConsignaServiceTest {
     @Test
     void nivelDeEscrituraDevuelveSuConsigna() {
         when(niveles.detalle(1L, 2)).thenReturn(nivel(2, "escritura"));
-        when(consignas.delNivel(2)).thenReturn(Optional.of(
+        when(consignas.para(1L, 2)).thenReturn(Optional.of(
                 new Consigna(2, "Escribe tres oraciones sobre tu animal favorito.", "Cuenta cómo es.", "animal", 15)));
 
         ConsignaNivelResponse r = service.consignaDelNivel(1L, 2);
@@ -55,13 +55,13 @@ class ConsignaServiceTest {
                 () -> service.consignaDelNivel(1L, 1));
 
         assertEquals("Este nivel no es de escritura", e.getMessage());
-        verify(consignas, never()).delNivel(anyInt());
+        verify(consignas, never()).para(anyLong(), anyInt());
     }
 
     @Test
     void nivelDeEscrituraSinConsignaCargada() {
         when(niveles.detalle(1L, 5)).thenReturn(nivel(5, "escritura"));
-        when(consignas.delNivel(5)).thenReturn(Optional.empty());
+        when(consignas.para(1L, 5)).thenReturn(Optional.empty());
 
         ConsignaNoDisponibleException e = assertThrows(ConsignaNoDisponibleException.class,
                 () -> service.consignaDelNivel(1L, 5));
@@ -75,6 +75,6 @@ class ConsignaServiceTest {
         when(niveles.detalle(1L, 5)).thenThrow(new NivelBloqueadoException("Idea principal"));
 
         assertThrows(NivelBloqueadoException.class, () -> service.consignaDelNivel(1L, 5));
-        verify(consignas, never()).delNivel(anyInt());
+        verify(consignas, never()).para(anyLong(), anyInt());
     }
 }

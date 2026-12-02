@@ -4,7 +4,9 @@ import com.proyecto.usuario.estudiante.config.ReglasReto;
 import com.proyecto.usuario.estudiante.dto.CompletarNivelResponse;
 import com.proyecto.usuario.estudiante.exception.NivelBloqueadoException;
 import com.proyecto.usuario.estudiante.model.Nivel;
+import com.proyecto.usuario.estudiante.model.ReglaDesbloqueo;
 import com.proyecto.usuario.estudiante.repository.IntentoRetoRepository;
+import com.proyecto.usuario.estudiante.repository.ReglaDesbloqueoRepository;
 import com.proyecto.usuario.estudiante.repository.NivelRepository;
 import com.proyecto.usuario.estudiante.repository.NivelRepository.Progreso;
 import org.junit.jupiter.api.BeforeEach;
@@ -38,6 +40,10 @@ class DesbloqueoServiceTest {
     @Mock
     IntentoRetoRepository intentos;
 
+    // reglas_desbloqueo de Daniela: sin stub no hay fila y se usa la regla por defecto
+    @Mock
+    ReglaDesbloqueoRepository reglasAdmin;
+
     private NivelService service;
 
     @BeforeEach
@@ -46,7 +52,7 @@ class DesbloqueoServiceTest {
     }
 
     private NivelService conMinimoDeEstrellas(int minimo) {
-        return new NivelService(niveles, intentos, new ReglasReto(minimo), RELOJ);
+        return new NivelService(niveles, intentos, new ReglasReto(reglasAdmin, minimo), RELOJ);
     }
 
     // El nivel 1 está abierto para Ana (primer nivel, sin progreso) o con el progreso que se indique
@@ -142,6 +148,72 @@ class DesbloqueoServiceTest {
         assertFalse(r.aprobado());
         assertEquals(2, r.estrellasMinimas());
         verify(niveles, never()).marcarCompletado(anyLong(), anyInt(), anyInt(), any());
+    }
+
+    // ---------- Regla del admin (reglas_desbloqueo) ----------
+
+    @Test
+    void conLaReglaDelAdminSeExigenEstrellasYPuntos() {
+        when(reglasAdmin.delNivel(1)).thenReturn(Optional.of(new ReglaDesbloqueo(2, 8)));
+        nivelUnoAbierto(Optional.empty());
+        when(niveles.marcarCompletado(ANA, 1, 8, AHORA)).thenReturn(8);
+        when(niveles.siguiente(1)).thenReturn(Optional.of(PALABRAS_NUEVAS));
+        when(niveles.desbloquear(ANA, 2, AHORA)).thenReturn(true);
+
+        CompletarNivelResponse r = service.completar(ANA, 1, 8, 2);
+
+        assertTrue(r.aprobado());
+        assertEquals(2, r.estrellasMinimas());
+        verify(niveles).desbloquear(ANA, 2, AHORA);
+    }
+
+    @Test
+    void conLasEstrellasPeroSinLosPuntosNoSeDesbloquea() {
+        when(reglasAdmin.delNivel(1)).thenReturn(Optional.of(new ReglaDesbloqueo(1, 8)));
+        nivelUnoAbierto(Optional.empty());
+
+        CompletarNivelResponse r = service.completar(ANA, 1, 7, 3);
+
+        assertFalse(r.aprobado());
+        assertNull(r.siguienteNivelId());
+        verify(intentos).registrar(ANA, 1, 7, 3, AHORA);   // el intento sí queda
+        verify(niveles, never()).marcarCompletado(anyLong(), anyInt(), anyInt(), any());
+        verify(niveles, never()).desbloquear(anyLong(), anyInt(), any());
+    }
+
+    @Test
+    void conLosPuntosPeroSinLasEstrellasNoSeDesbloquea() {
+        when(reglasAdmin.delNivel(1)).thenReturn(Optional.of(new ReglaDesbloqueo(3, 0)));
+        nivelUnoAbierto(Optional.empty());
+
+        CompletarNivelResponse r = service.completar(ANA, 1, 20, 2);
+
+        assertFalse(r.aprobado());
+        assertEquals(3, r.estrellasMinimas());
+        verify(niveles, never()).marcarCompletado(anyLong(), anyInt(), anyInt(), any());
+    }
+
+    @Test
+    void siElAdminPideCeroEstrellasSeCompletaSinEllas() {
+        when(reglasAdmin.delNivel(1)).thenReturn(Optional.of(new ReglaDesbloqueo(0, 0)));
+        nivelUnoAbierto(Optional.empty());
+        when(niveles.marcarCompletado(ANA, 1, 2, AHORA)).thenReturn(2);
+        when(niveles.siguiente(1)).thenReturn(Optional.empty());
+
+        assertTrue(service.completar(ANA, 1, 2, 0).aprobado());
+    }
+
+    @Test
+    void siLaTablaDelAdminFallaSeUsaUnaEstrellaYCeroPuntos() {
+        when(reglasAdmin.delNivel(1)).thenThrow(new RuntimeException("relation reglas_desbloqueo does not exist"));
+        nivelUnoAbierto(Optional.empty());
+        when(niveles.marcarCompletado(ANA, 1, 0, AHORA)).thenReturn(0);
+        when(niveles.siguiente(1)).thenReturn(Optional.empty());
+
+        CompletarNivelResponse r = service.completar(ANA, 1, 0, 1);
+
+        assertTrue(r.aprobado());
+        assertEquals(1, r.estrellasMinimas());
     }
 
     // ---------- T-310 · repetir un reto ----------

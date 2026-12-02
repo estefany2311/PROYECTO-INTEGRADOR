@@ -15,7 +15,7 @@ public class ValidadorWav {
     public static final int FRECUENCIA_HZ = 16_000;
     public static final int BYTES_POR_SEGUNDO = FRECUENCIA_HZ * 2;   // mono, 16 bits
     public static final long DURACION_MINIMA_MS = 1_000;
-    public static final long DURACION_MAXIMA_MS = 125_000;            // 2 minutos de la app + margen
+    public static final long DURACION_MAXIMA_MS = 305_000;            // 5 minutos de la app + margen
 
     // Devuelve la duración en milisegundos
     public long validar(byte[] audio) {
@@ -61,7 +61,7 @@ public class ValidadorWav {
             throw new AudioInvalidoException("La grabación es muy corta. Intenta leer otra vez");
         }
         if (duracionMs > DURACION_MAXIMA_MS) {
-            throw new AudioInvalidoException("La grabación pasa de 2 minutos");
+            throw new AudioInvalidoException("La grabación pasa de 5 minutos");
         }
         return duracionMs;
     }

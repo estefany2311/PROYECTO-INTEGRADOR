@@ -36,7 +36,7 @@ public class ClienteWhisper implements ClienteVoz {
     private static JdkClientHttpRequestFactory fabrica(int esperaSegundos) {
         HttpClient cliente = HttpClient.newBuilder().connectTimeout(Duration.ofSeconds(5)).build();
         JdkClientHttpRequestFactory fabrica = new JdkClientHttpRequestFactory(cliente);
-        fabrica.setReadTimeout(Duration.ofSeconds(esperaSegundos));   // en CPU, 2 minutos de audio tardan
+        fabrica.setReadTimeout(Duration.ofSeconds(esperaSegundos));   // en CPU, 5 minutos de audio tardan varios minutos
         return fabrica;
     }
 

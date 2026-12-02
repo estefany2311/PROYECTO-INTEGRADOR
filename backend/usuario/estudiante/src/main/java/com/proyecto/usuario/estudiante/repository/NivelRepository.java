@@ -6,6 +6,7 @@ import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.stereotype.Repository;
 
 import java.time.LocalDateTime;
+import java.util.List;
 import java.util.Optional;
 
 @Repository
@@ -29,6 +30,32 @@ public class NivelRepository {
                 .param("id", nivelId)
                 .query(NIVEL)
                 .optional();
+    }
+
+    // Los niveles activos de un tipo de reto, en el orden del mapa
+    public List<Nivel> activosDelTipo(String tipoReto) {
+        return jdbc.sql("""
+                        SELECT id, orden, nombre, tipo_reto, descripcion FROM nivel
+                        WHERE activo AND tipo_reto = :tipo
+                        ORDER BY orden
+                        """)
+                .param("tipo", tipoReto)
+                .query(NIVEL)
+                .list();
+    }
+
+    // Completó todos los niveles activos del mapa (la Unidad 1): se abre la primera lección de práctica
+    public boolean mapaCompleto(long estudianteId) {
+        return Boolean.TRUE.equals(jdbc.sql("""
+                        SELECT NOT EXISTS (
+                            SELECT 1 FROM nivel n
+                            WHERE n.activo AND NOT EXISTS (
+                                SELECT 1 FROM progreso p
+                                WHERE p.nivel_id = n.id AND p.estudiante_id = :e AND p.estado = 'completado'))
+                        """)
+                .param("e", estudianteId)
+                .query(Boolean.class)
+                .single());
     }
 
     // El nivel activo que va justo antes en el recorrido (vacío si es el primero)

@@ -3,9 +3,11 @@ package com.proyecto.usuario.estudiante.repository;
 import com.proyecto.usuario.estudiante.dto.EstadoEvidenciaResponse;
 import com.proyecto.usuario.estudiante.dto.ResultadoLecturaResponse;
 import com.proyecto.usuario.estudiante.model.DatosLectura;
+import com.proyecto.usuario.estudiante.model.MejorIntento;
 import com.proyecto.usuario.estudiante.model.PalabraAlineada;
 import com.proyecto.usuario.estudiante.model.PendienteVoz;
 import com.proyecto.usuario.estudiante.model.ResultadoPrecision;
+import com.proyecto.usuario.estudiante.model.TextoCalificado;
 import com.proyecto.usuario.estudiante.model.Transcripcion;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -45,14 +47,21 @@ public class EvidenciaRepository {
                 .single();
     }
 
-    public void registrarLectura(long evidenciaId, long lecturaId, String textoLectura,
-                                 long duracionMs, int tamanoBytes, LocalDateTime ahora) {
+    // Uno de los tres: lecturaId (catálogo), fragmentoId (fragmento del docente) o lecturaBaseId (V11).
+    // asignacionId puede ser null
+    public void registrarLectura(long evidenciaId, Long lecturaId, Long fragmentoId, Long lecturaBaseId,
+                                 Long asignacionId, String textoLectura, long duracionMs, int tamanoBytes,
+                                 LocalDateTime ahora) {
         jdbc.sql("""
-                        INSERT INTO evidencia_lectura (evidencia_id, lectura_id, texto_lectura, duracion_ms, tamano_bytes, creado_en)
-                        VALUES (:id, :lectura, :texto, :duracion, :tamano, :ahora)
+                        INSERT INTO evidencia_lectura (evidencia_id, lectura_id, fragmento_id, lectura_base_id,
+                                                       asignacion_id, texto_lectura, duracion_ms, tamano_bytes, creado_en)
+                        VALUES (:id, :lectura, :fragmento, :base, :asignacion, :texto, :duracion, :tamano, :ahora)
                         """)
                 .param("id", evidenciaId)
                 .param("lectura", lecturaId)
+                .param("fragmento", fragmentoId)
+                .param("base", lecturaBaseId)
+                .param("asignacion", asignacionId)
                 .param("texto", textoLectura)
                 .param("duracion", duracionMs)
                 .param("tamano", tamanoBytes)
@@ -70,17 +79,19 @@ public class EvidenciaRepository {
                         """)
                 .param("id", evidenciaId)
                 .query((rs, n) -> new DatosLectura(rs.getLong("estudiante_id"), rs.getInt("nivel_id"),
-                        rs.getLong("lectura_id"), rs.getString("texto_lectura"), rs.getLong("duracion_ms")))
+                        rs.getLong("lectura_id"),   // 0 si era un fragmento o una base; calificar solo usa el texto
+                        rs.getString("texto_lectura"), rs.getLong("duracion_ms")))
                 .optional();
     }
 
-    // T-416/T-424: guarda lo que escuchó Whisper y la calificación juntos; recién ahí pasa a "listo"
+    // T-416/T-424: guarda lo que escuchó Whisper y la precisión. Sigue en "procesando":
+    // pasa a "listo" en guardarEstrellas, para que la app no lea el resultado sin estrellas ni puntos
     @Transactional
     public void guardarResultado(long evidenciaId, Transcripcion transcripcion, ResultadoPrecision precision,
                                  List<PalabraAlineada> alineacion, LocalDateTime ahora) {
         jdbc.sql("""
                         UPDATE evidencia_lectura
-                        SET estado_ia = 'listo', transcripcion = :texto, error_ia = NULL, procesado_en = :ahora,
+                        SET transcripcion = :texto, error_ia = NULL, procesado_en = :ahora,
                             precision_pct = :precision, correctas = :correctas, evaluadas = :evaluadas,
                             cobertura_pct = :cobertura, umbral_pct = :umbral, aprobado = :aprobado
                         WHERE evidencia_id = :id
@@ -118,11 +129,12 @@ public class EvidenciaRepository {
         }
     }
 
-    // T-425: estrellas y puntos del intento, y el nivel que se abrió (null si no se abrió ninguno nuevo)
+    // T-425: estrellas y puntos del intento, y el nivel que se abrió (null si no se abrió ninguno nuevo).
+    // Es el último paso de la calificación: recién aquí la evidencia queda "listo" para la app
     public void guardarEstrellas(long evidenciaId, int estrellas, int puntos, Integer nivelDesbloqueado) {
         jdbc.sql("""
                         UPDATE evidencia_lectura
-                        SET estrellas = :estrellas, puntos = :puntos, nivel_desbloqueado = :nivel
+                        SET estrellas = :estrellas, puntos = :puntos, nivel_desbloqueado = :nivel, estado_ia = 'listo'
                         WHERE evidencia_id = :id
                         """)
                 .param("estrellas", estrellas)
@@ -138,9 +150,11 @@ public class EvidenciaRepository {
                         SELECT el.evidencia_id, e.nivel_id, el.estado_ia, el.transcripcion,
                                el.precision_pct, el.correctas, el.evaluadas, el.cobertura_pct, el.umbral_pct,
                                el.aprobado, el.estrellas, el.puntos, el.nivel_desbloqueado, n.nombre AS nivel_nombre,
-                               (SELECT a.id FROM asignacion a
-                                WHERE a.estudiante_id = e.estudiante_id AND a.lectura_id = el.lectura_id
-                                ORDER BY a.fecha_asignacion DESC, a.id DESC LIMIT 1) AS asignacion_id
+                               -- la tarea guardada al subir; las evidencias anteriores la buscan por lectura_id
+                               COALESCE(el.asignacion_id,
+                                        (SELECT a.id FROM asignacion a
+                                         WHERE a.estudiante_id = e.estudiante_id AND a.lectura_id = el.lectura_id
+                                         ORDER BY a.fecha_asignacion DESC, a.id DESC LIMIT 1)) AS asignacion_id
                         FROM evidencia_lectura el
                         JOIN evidencia e ON e.id = el.evidencia_id
                         LEFT JOIN nivel n ON n.id = el.nivel_desbloqueado
@@ -156,8 +170,41 @@ public class EvidenciaRepository {
                         rs.getObject("umbral_pct", Integer.class), rs.getObject("aprobado", Boolean.class),
                         rs.getObject("estrellas", Integer.class), rs.getObject("puntos", Integer.class),
                         rs.getObject("nivel_desbloqueado", Integer.class), rs.getString("nivel_nombre"),
-                        rs.getObject("asignacion_id", Long.class)))
+                        rs.getObject("asignacion_id", Long.class), List.of()))
                 .optional();
+    }
+
+    // T-432 (US-16): el mejor de sus intentos anteriores en el mismo nivel (solo los ya calificados).
+    // El mejor puntaje del nivel ya se guarda en progreso (T-310); aquí se compara la precisión
+    public MejorIntento mejorAnterior(long evidenciaId) {
+        return jdbc.sql("""
+                        SELECT count(*) AS intentos, max(el.precision_pct) AS mejor_precision,
+                               max(el.estrellas) AS mejor_estrellas
+                        FROM evidencia actual
+                        JOIN evidencia e ON e.estudiante_id = actual.estudiante_id AND e.nivel_id = actual.nivel_id
+                        JOIN evidencia_lectura el ON el.evidencia_id = e.id
+                        WHERE actual.id = :id AND e.id < actual.id AND el.estado_ia = 'listo'
+                        """)
+                .param("id", evidenciaId)
+                .query((rs, n) -> new MejorIntento(rs.getInt("intentos"),
+                        rs.getObject("mejor_precision", Integer.class), rs.getObject("mejor_estrellas", Integer.class)))
+                .single();
+    }
+
+    // T-428: el texto que leyó y el tipo de cada palabra del texto, para marcar las que debe mejorar
+    public Optional<TextoCalificado> textoCalificado(long evidenciaId) {
+        return jdbc.sql("SELECT texto_lectura FROM evidencia_lectura WHERE evidencia_id = :id")
+                .param("id", evidenciaId)
+                .query(String.class)
+                .optional()
+                .map(texto -> new TextoCalificado(texto, jdbc.sql("""
+                                SELECT tipo FROM evidencia_resultado_palabra
+                                WHERE evidencia_id = :id AND tipo <> 'agregada'
+                                ORDER BY orden
+                                """)
+                        .param("id", evidenciaId)
+                        .query(String.class)
+                        .list()));
     }
 
     // T-416: cada palabra que escuchó Whisper con sus tiempos (la fluidez de Noemí las lee)

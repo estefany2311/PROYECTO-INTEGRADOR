@@ -13,7 +13,7 @@ from fastapi import Depends, FastAPI, File, HTTPException, UploadFile
 from transcriptor import Transcriptor
 
 log = logging.getLogger("uvicorn.error")
-TAMANO_MAXIMO = 6 * 1024 * 1024          # igual que el límite del backend estudiante
+TAMANO_MAXIMO = 12 * 1024 * 1024         # igual que el límite del backend estudiante (5 minutos de WAV)
 
 app = FastAPI(title="Servicio de voz a texto", version="1.0")
 _transcriptor = Transcriptor()

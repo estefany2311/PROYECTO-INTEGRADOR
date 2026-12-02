@@ -13,7 +13,7 @@ import java.util.List;
 public class EvaluadorLectura {
 
     public static final int UMBRAL_POR_DEFECTO = 70;           // el mismo valor inicial del admin (US-51)
-    public static final long LIMITE_GRABACION_MS = 118_000;    // la app corta a los 2 minutos (T-317)
+    public static final long LIMITE_GRABACION_MS = 298_000;    // la app corta a los 5 minutos (T-317)
 
     private final NormalizadorTexto normalizador;
     private final AlineadorPalabras alineador;

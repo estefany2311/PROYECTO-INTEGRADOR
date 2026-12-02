@@ -3,9 +3,6 @@ package com.proyecto.movil.view.componentes
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material3.Button
-import androidx.compose.material3.ButtonDefaults
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -26,16 +23,16 @@ import com.proyecto.movil.viewmodel.ConsignaUiState
 @Composable
 fun CabeceraEscritura(titulo: String?, onVolver: () -> Unit) {
     Row(
-        Modifier.fillMaxWidth().background(Color.White).padding(horizontal = 16.dp, vertical = 10.dp),
+        Modifier.fillMaxWidth().background(ColoresAventura.Tarjeta).padding(horizontal = 16.dp, vertical = 10.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
         TextButton(onClick = onVolver, modifier = Modifier.testTag("boton_volver_consigna")) {
-            Text("←  Volver", fontSize = 20.sp, color = ColoresAventura.TextoOscuro)
+            Text("←  Volver", fontSize = 18.sp, fontWeight = FontWeight.ExtraBold, color = ColoresAventura.TextoSuave)
         }
         Text(
             titulo ?: "",
-            fontSize = 22.sp,
-            fontWeight = FontWeight.Bold,
+            fontSize = 21.sp,
+            fontWeight = FontWeight.Black,
             color = ColoresAventura.TextoOscuro,
             textAlign = TextAlign.Center,
             maxLines = 1,
@@ -43,9 +40,9 @@ fun CabeceraEscritura(titulo: String?, onVolver: () -> Unit) {
         )
         Text(
             "Escritura",
-            fontSize = 18.sp,
-            fontWeight = FontWeight.Bold,
-            color = Color.White,
+            fontSize = 16.sp,
+            fontWeight = FontWeight.Black,
+            color = Color(0xFF2B1A00),
             modifier = Modifier
                 .clip(RoundedCornerShape(16.dp))
                 .background(ColoresAventura.Naranja)
@@ -62,23 +59,23 @@ fun ErrorConsigna(estado: ConsignaUiState.Error, onReintentar: () -> Unit, onVol
         Spacer(Modifier.height(16.dp))
         Text(
             estado.mensaje,
-            fontSize = 24.sp,
-            fontWeight = FontWeight.Bold,
+            fontSize = 22.sp,
+            fontWeight = FontWeight.Black,
             textAlign = TextAlign.Center,
             color = ColoresAventura.TextoOscuro,
             modifier = Modifier.testTag("error_consigna")
         )
         Spacer(Modifier.height(24.dp))
         if (estado.puedeReintentar) {
-            Button(
-                onClick = onReintentar,
-                colors = ButtonDefaults.buttonColors(containerColor = ColoresAventura.Naranja),
-                modifier = Modifier.height(56.dp).testTag("boton_reintentar_consigna")
-            ) { Text("Intentar de nuevo", fontSize = 20.sp, color = Color.White) }
+            BotonAventura(
+                "Intentar de nuevo", onReintentar,
+                Modifier.widthIn(min = 240.dp).testTag("boton_reintentar_consigna"), estilo = EstiloBoton.Alterno
+            )
         } else {
-            OutlinedButton(onClick = onVolver, modifier = Modifier.height(56.dp).testTag("boton_volver_error_consigna")) {
-                Text("Volver", fontSize = 20.sp, color = ColoresAventura.TextoOscuro)
-            }
+            BotonAventura(
+                "Volver", onVolver,
+                Modifier.widthIn(min = 240.dp).testTag("boton_volver_error_consigna"), estilo = EstiloBoton.Secundario
+            )
         }
     }
 }

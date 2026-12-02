@@ -45,7 +45,7 @@ class AudioControllerTest {
 
     @Test
     void audioValidoResponde201ConLaEvidencia() throws Exception {
-        when(service.recibir(eq(7L), eq(1), eq(3L), any()))
+        when(service.recibir(eq(7L), eq(1), eq("lectura"), eq(3L), any(), isNull()))
                 .thenReturn(new AudioRecibidoResponse(50L, 1, 3L, 3_000, AudioService.PROCESANDO));
 
         mvc.perform(multipart("/api/estudiante/niveles/1/audio").file(audio).param("lecturaId", "3").header("Authorization", TOKEN))
@@ -53,6 +53,19 @@ class AudioControllerTest {
                 .andExpect(jsonPath("$.evidenciaId").value(50))
                 .andExpect(jsonPath("$.duracionMs").value(3000))
                 .andExpect(jsonPath("$.estado").value("procesando"));
+    }
+
+    // Pestaña Tareas: la app manda la tarea para que se pueda entregar en un nivel aún no abierto
+    @Test
+    void desdeTareasPasaElAsignacionId() throws Exception {
+        when(service.recibir(eq(7L), eq(3), eq("fragmento"), eq(4L), any(), eq(11L)))
+                .thenReturn(new AudioRecibidoResponse(60L, 3, 4L, 3_000, AudioService.PROCESANDO, "fragmento"));
+
+        mvc.perform(multipart("/api/estudiante/niveles/3/audio").file(audio)
+                        .param("lecturaId", "4").param("origen", "fragmento").param("asignacionId", "11")
+                        .header("Authorization", TOKEN))
+                .andExpect(status().isCreated())
+                .andExpect(jsonPath("$.evidenciaId").value(60));
     }
 
     @Test
@@ -80,7 +93,7 @@ class AudioControllerTest {
 
     @Test
     void formatoEquivocadoResponde415() throws Exception {
-        when(service.recibir(anyLong(), anyInt(), anyLong(), any()))
+        when(service.recibir(anyLong(), anyInt(), anyString(), anyLong(), any(), any()))
                 .thenThrow(new FormatoAudioNoSoportadoException("no es mono"));
 
         mvc.perform(multipart("/api/estudiante/niveles/1/audio").file(audio).param("lecturaId", "3").header("Authorization", TOKEN))
@@ -89,7 +102,7 @@ class AudioControllerTest {
 
     @Test
     void audioMuyCortoResponde400ConElMensaje() throws Exception {
-        when(service.recibir(anyLong(), anyInt(), anyLong(), any()))
+        when(service.recibir(anyLong(), anyInt(), anyString(), anyLong(), any(), any()))
                 .thenThrow(new AudioInvalidoException("La grabación es muy corta. Intenta leer otra vez"));
 
         mvc.perform(multipart("/api/estudiante/niveles/1/audio").file(audio).param("lecturaId", "3").header("Authorization", TOKEN))
@@ -99,7 +112,7 @@ class AudioControllerTest {
 
     @Test
     void nivelBloqueadoResponde403() throws Exception {
-        when(service.recibir(anyLong(), anyInt(), anyLong(), any())).thenThrow(new NivelBloqueadoException("Primeros pasos"));
+        when(service.recibir(anyLong(), anyInt(), anyString(), anyLong(), any(), any())).thenThrow(new NivelBloqueadoException("Primeros pasos"));
 
         mvc.perform(multipart("/api/estudiante/niveles/2/audio").file(audio).param("lecturaId", "3").header("Authorization", TOKEN))
                 .andExpect(status().isForbidden());
@@ -111,5 +124,18 @@ class AudioControllerTest {
         var respuesta = new ManejadorErrores().audioMuyGrande(new MaxUploadSizeExceededException(5 * 1024 * 1024));
 
         assertEquals(HttpStatus.CONTENT_TOO_LARGE, respuesta.getStatusCode());
+    }
+
+    // Fragmentos del Minedu: la app manda origen=fragmento; sin origen se entiende lectura (apps anteriores)
+    @Test
+    void conOrigenFragmentoLoPasaAlServicio() throws Exception {
+        when(service.recibir(eq(7L), eq(1), eq("fragmento"), eq(12L), any(), isNull()))
+                .thenReturn(new AudioRecibidoResponse(51L, 1, 12L, 3_000, AudioService.PROCESANDO, "fragmento"));
+
+        mvc.perform(multipart("/api/estudiante/niveles/1/audio").file(audio)
+                        .param("lecturaId", "12").param("origen", "fragmento").header("Authorization", TOKEN))
+                .andExpect(status().isCreated())
+                .andExpect(jsonPath("$.evidenciaId").value(51))
+                .andExpect(jsonPath("$.origen").value("fragmento"));
     }
 }

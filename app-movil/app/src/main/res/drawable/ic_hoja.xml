@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Hojita de eucalipto: la moneda propia del niño -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="24dp"
+    android:height="24dp"
+    android:viewportWidth="24"
+    android:viewportHeight="24">
+    <path
+        android:fillColor="#FF5BB88A"
+        android:pathData="M12,2C7,6 5,10 6,15c0.6,3 3,5 6,5s5.4,-2 6,-5c1,-5 -1,-9 -6,-13z" />
+    <path
+        android:strokeColor="#FF2E7D5B"
+        android:strokeWidth="1.6"
+        android:strokeLineCap="round"
+        android:pathData="M12,5v17M12,11l-3,-2M12,14l3,-2M12,17l-3,-2" />
+</vector>
