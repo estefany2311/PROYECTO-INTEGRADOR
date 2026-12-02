@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import Koala from "../components/Koala";
-import { listarColegios, listarDocentes, listarLecturas, listarRecursosOficiales, revisarPendientes } from "../api";
+import { listarColegios, listarDocentes, listarRecursosOficiales, revisarPendientes } from "../api";
 
 const saludoDelDia = () => {
   const hora = new Date().getHours();
@@ -25,8 +25,6 @@ const TARJETAS = [
       const libros = comoLista(d);
       return `${libros.filter((l) => l.activo).length} de ${libros.length}`;
     }) },
-  { clave: "lecturas", id: "catalogo", permiso: "catalogo.ver", titulo: "Lecturas de los docentes", icono: "bi-journal-richtext",
-    tono: "verde", cargar: () => listarLecturas().then((d) => comoLista(d).length) },
 ];
 
 // El admin entrega los libros: ya no agrega lecturas (las sacan los docentes)
@@ -106,7 +104,7 @@ export default function Inicio({ nombre, rol, puede = () => true, onNavegar, onN
       {tarjetas.length > 0 && (
         <div className="row g-3 mb-4">
           {tarjetas.map((t) => (
-            <div key={t.clave} className="col-sm-6 col-xl-3">
+            <div key={t.clave} className="col-sm-6 col-xl-4">
               <button type="button" className={`kpi-card tono-${t.tono}`} onClick={() => onNavegar(t.id)}>
                 <span className="kpi-icono"><i className={`bi ${t.icono}`}></i></span>
                 <span className="kpi-datos">

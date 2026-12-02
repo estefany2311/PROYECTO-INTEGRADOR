@@ -62,9 +62,6 @@ export default function LibrosOficiales({ recursos, cargando, puedeCambiar, camb
 
                   <div className="libro-nombre">{r.grado ? `${area} ${r.grado}.° grado` : area}</div>
                   <div className="d-flex flex-wrap align-items-center gap-2 mt-1">
-                    <span className="note">
-                      {r.lecturas_importadas === 1 ? "1 lectura sacada" : `${r.lecturas_importadas} lecturas sacadas`}
-                    </span>
                     <span className={`badge-soft ${r.activo ? "bs-ok" : "bs-off"}`}>
                       {r.activo ? "Activo" : "Desactivado"}
                     </span>
