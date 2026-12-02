@@ -142,7 +142,7 @@
   --color-text-faint: var(--color-gray-400);
 
   /* amber(es amarillo) Paleta principal del portal (cambia el número: más bajo = más claro, más alto = más oscuro) */
-    --color-primary: var(--color-amber-300);        /* Color base: botón, menú activo, logo y bordes */
+    --color-primary: var(--color-amber-400);        /* Color base: botón, menú activo, logo y bordes */
     --color-primary-strong: var(--color-amber-400); /* Color al pasar el mouse encima del botón (hover) */
     --color-primary-dark: var(--color-amber-500);   /* Color al presionar/hacer clic en el botón (active) */
     --color-primary-light: var(--color-amber-200);  /* Tono más claro para el degradado del botón */

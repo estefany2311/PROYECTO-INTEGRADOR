@@ -34,9 +34,9 @@
   padding: 44px;
   overflow: hidden;
   background: linear-gradient(155deg,
-    var(--color-amber-50) 0%,
-    var(--color-amber-100) 35%,
-    var(--color-amber-200) 100%);
+    var(--color-amber-200) 0%,
+    var(--color-amber-300) 45%,
+    var(--color-amber-400) 90%);
 }
 
 .login-marca::before,
