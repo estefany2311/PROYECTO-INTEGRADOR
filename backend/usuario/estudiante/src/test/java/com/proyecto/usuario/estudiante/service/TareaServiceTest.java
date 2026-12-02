@@ -81,6 +81,55 @@ class TareaServiceTest {
         assertEquals("entregada", unica(fila(2, HOY, "entregada", true, false)).estado());
     }
 
+    // ---- Tareas de solo preguntas (escritura: no hay lectura para grabar) ----
+
+    private static Fila escritura(long id, LocalDate limite) {
+        return new Fila(id, "fragmento", 100 + id, "Tarea " + id, "escritura", ASIGNADA, limite, "pendiente", true, false);
+    }
+
+    private void preguntas(long asignacionId, int total, int respondidas) {
+        when(tareas.preguntasPorFragmento(any())).thenReturn(Map.of(100 + asignacionId, total));
+        when(tareas.respondidasPorTarea(any())).thenReturn(Map.of(asignacionId, respondidas));
+    }
+
+    @Test
+    void sinLecturaParaGrabarYConTodasRespondidasEstaEntregada() {
+        preguntas(1, 3, 3);
+
+        TareaResponse t = unica(escritura(1, HOY));
+
+        assertEquals("entregada", t.estado());
+        assertEquals(3, t.preguntasRespondidas());
+    }
+
+    @Test
+    void sinLecturaParaGrabarYConPreguntasPorResponderSiguePendiente() {
+        preguntas(1, 3, 2);
+
+        assertEquals("pendiente", unica(escritura(1, HOY)).estado());
+    }
+
+    // Ya respondió todo antes de que venciera: cuenta como entregada, no como vencida
+    @Test
+    void respondidaCompletaNoSeMuestraVencida() {
+        preguntas(1, 2, 2);
+
+        assertEquals("entregada", unica(escritura(1, HOY.minusDays(2))).estado());
+    }
+
+    @Test
+    void sinLecturaParaGrabarYSinPreguntasNoSeDaPorEntregada() {
+        assertEquals("pendiente", unica(escritura(1, HOY)).estado());
+    }
+
+    // Una de lectura sigue necesitando la grabación aunque haya respondido todas las preguntas
+    @Test
+    void unaDeLecturaConTodasRespondidasPeroSinGrabarSiguePendiente() {
+        preguntas(1, 3, 3);
+
+        assertEquals("pendiente", unica(fila(1, HOY, "pendiente", true, false)).estado());
+    }
+
     @Test
     void conNotaEstaCalificadaYTraeNotaComentarioPreguntasEImagen() {
         when(tareas.calificaciones(any())).thenReturn(Map.of(1L, new TareaRepository.Calificacion(18, "Muy bien")));

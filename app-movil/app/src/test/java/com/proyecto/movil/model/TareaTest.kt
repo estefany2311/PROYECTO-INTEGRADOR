@@ -14,10 +14,27 @@ class TareaTest {
 
     @Test
     fun cadaEstadoTieneSuTexto() {
-        assertEquals("Pendiente", base.textoEstado)
+        assertEquals("Pendiente · falta grabar", base.textoEstado)
         assertEquals("Entregada", base.copy(estado = "entregada").textoEstado)
         assertEquals("Vencida", base.copy(estado = "vencida").textoEstado)
         assertEquals("Calificada · 18/20", base.copy(estado = "calificada", nota = 18).textoEstado)
+    }
+
+    // Una de escritura no se graba: dice cuántas preguntas le faltan
+    @Test
+    fun unaDeSoloPreguntasDiceCuantasFaltan() {
+        val escritura = base.copy(tipoReto = "escritura")
+        assertEquals("Pendiente · faltan 2 preguntas", escritura.textoEstado)
+        assertEquals("Pendiente · falta 1 pregunta", escritura.copy(preguntasRespondidas = 2).textoEstado)
+        assertEquals("Pendiente", escritura.copy(preguntasTotal = 0, preguntasRespondidas = 0).textoEstado)
+        assertEquals(0, escritura.copy(preguntasRespondidas = 5).preguntasFaltan)
+    }
+
+    // Una de lectura pendiente necesita la grabación aunque ya respondió todo
+    @Test
+    fun unaDeLecturaPendienteFaltaGrabarAunqueRespondioTodo() {
+        assertEquals("Pendiente · falta grabar", base.copy(tipoReto = "lectura", preguntasRespondidas = 3).textoEstado)
+        assertEquals("Entregada", base.copy(tipoReto = "escritura", estado = "entregada", preguntasRespondidas = 3).textoEstado)
     }
 
     @Test

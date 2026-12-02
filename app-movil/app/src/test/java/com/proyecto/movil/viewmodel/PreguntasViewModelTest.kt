@@ -52,6 +52,9 @@ class PreguntasViewModelTest {
             audioEnviado = archivo; return respuestaEnvio
         }
         override suspend fun descargarAudio(asignacionId: Long, preguntaId: Long, destino: File) = false
+        val entregas = mutableListOf<Long>()
+        var entregaOk = true
+        override suspend fun entregar(asignacionId: Long): Boolean { entregas += asignacionId; return entregaOk }
     }
 
     private inner class LecturasFalsas : ILecturaRepository {
@@ -92,6 +95,81 @@ class PreguntasViewModelTest {
 
         assertEquals(2, vm.lista().tarea.lista.size)
         assertEquals("La profesora encontró un cuaderno.", vm.lista().lectura?.texto)
+    }
+
+    // ---- Entregar una tarea de solo preguntas (escritura) ----
+
+    private val soloEscrita = tarea.copy(preguntas = listOf(escrita))
+    private val soloEscritaRespondida = tarea.copy(preguntas = listOf(escrita.copy(respuestaTexto = "Un cuaderno", enviadaEn = "2026-11-30T10:00:00")))
+
+    @Test
+    fun alResponderLaUltimaPreguntaSeEntregaLaTarea() = runTest(dispatcher) {
+        val repo = PreguntasFalsas(ResultadoPreguntas.Exito(soloEscrita), ResultadoPreguntas.Exito(soloEscritaRespondida))
+        val vm = crear(repo)
+        vm.cargar(8L, 0, sinGrabacion = true); advanceUntilIdle()
+        assertTrue(repo.entregas.isEmpty())          // todavía le falta una
+
+        vm.escribir(1L, "Un cuaderno"); vm.enviarTexto(1L); advanceUntilIdle()
+
+        assertEquals(listOf(8L), repo.entregas)
+    }
+
+    @Test
+    fun siTodaviaLeFaltanPreguntasNoSeEntrega() = runTest(dispatcher) {
+        val repo = PreguntasFalsas(ResultadoPreguntas.Exito(tarea), ResultadoPreguntas.Exito(respondida))   // falta la de voz
+        val vm = crear(repo)
+        vm.cargar(8L, 0, sinGrabacion = true); advanceUntilIdle()
+
+        vm.escribir(1L, "Un cuaderno"); vm.enviarTexto(1L); advanceUntilIdle()
+
+        assertTrue(repo.entregas.isEmpty())
+    }
+
+    // Una tarea con lectura se entrega al grabar, no al responder
+    @Test
+    fun unaTareaConLecturaNoSeEntregaAlResponder() = runTest(dispatcher) {
+        val repo = PreguntasFalsas(ResultadoPreguntas.Exito(soloEscrita), ResultadoPreguntas.Exito(soloEscritaRespondida))
+        val vm = crear(repo)
+        vm.cargar(8L, 1); advanceUntilIdle()
+
+        vm.escribir(1L, "Un cuaderno"); vm.enviarTexto(1L); advanceUntilIdle()
+
+        assertTrue(repo.entregas.isEmpty())
+    }
+
+    // Si ya las respondió todas (por ejemplo, sin internet al entregar), se entrega al abrirla, una sola vez
+    @Test
+    fun siYaEstabaCompletaSeEntregaAlAbrirUnaSolaVez() = runTest(dispatcher) {
+        val repo = PreguntasFalsas(ResultadoPreguntas.Exito(soloEscritaRespondida), ResultadoPreguntas.Exito(soloEscritaRespondida))
+        val vm = crear(repo)
+        vm.cargar(8L, 0, sinGrabacion = true); advanceUntilIdle()
+
+        vm.escribir(1L, "Un cuaderno rojo"); vm.enviarTexto(1L); advanceUntilIdle()   // corrige su respuesta
+
+        assertEquals(listOf(8L), repo.entregas)
+    }
+
+    @Test
+    fun siNoSePudoEntregarSeReintentaConLaSiguienteRespuesta() = runTest(dispatcher) {
+        val repo = PreguntasFalsas(ResultadoPreguntas.Exito(soloEscritaRespondida), ResultadoPreguntas.Exito(soloEscritaRespondida))
+        repo.entregaOk = false
+        val vm = crear(repo)
+        vm.cargar(8L, 0, sinGrabacion = true); advanceUntilIdle()
+
+        repo.entregaOk = true
+        vm.escribir(1L, "Un cuaderno rojo"); vm.enviarTexto(1L); advanceUntilIdle()
+
+        assertEquals(listOf(8L, 8L), repo.entregas)
+    }
+
+    @Test
+    fun unaTareaCerradaNoSeEntrega() = runTest(dispatcher) {
+        val repo = PreguntasFalsas(ResultadoPreguntas.Exito(soloEscritaRespondida.copy(abierta = false)), ResultadoPreguntas.SinConexion)
+        val vm = crear(repo)
+
+        vm.cargar(8L, 0, sinGrabacion = true); advanceUntilIdle()
+
+        assertTrue(repo.entregas.isEmpty())
     }
 
     @Test

@@ -31,7 +31,9 @@ object Rutas {
     const val CONSIGNA = "consigna/{$ARG_NIVEL}"
     const val ESCRIBIR = "escribir/{$ARG_NIVEL}"
     const val ESPERA = "espera/{$ARG_EVIDENCIA}"
-    const val PREGUNTAS = "preguntas/{$ARG_ASIGNACION}?$ARG_NIVEL={$ARG_NIVEL}"
+    // sinGrabacion: tarea de solo preguntas (escritura); se entrega al responderlas todas
+    const val ARG_SIN_GRABACION = "sinGrabacion"
+    const val PREGUNTAS = "preguntas/{$ARG_ASIGNACION}?$ARG_NIVEL={$ARG_NIVEL}&$ARG_SIN_GRABACION={$ARG_SIN_GRABACION}"
     // Lección: "antes" de leer (luego la lectura) o "despues" de grabar (luego el resultado de esa evidencia)
     const val LECCION = "leccion/{$ARG_NIVEL}?$ARG_MOMENTO={$ARG_MOMENTO}&$ARG_EVIDENCIA={$ARG_EVIDENCIA}"
 
@@ -47,7 +49,8 @@ object Rutas {
     fun consigna(nivelId: Int) = "consigna/$nivelId"
     fun escribir(nivelId: Int) = "escribir/$nivelId"
     fun espera(evidenciaId: Long) = "espera/$evidenciaId"
-    fun preguntas(asignacionId: Long, nivelId: Int) = "preguntas/$asignacionId?$ARG_NIVEL=$nivelId"
+    fun preguntas(asignacionId: Long, nivelId: Int, sinGrabacion: Boolean = false) =
+        "preguntas/$asignacionId?$ARG_NIVEL=$nivelId&$ARG_SIN_GRABACION=$sinGrabacion"
     fun leccionAntes(nivelId: Int) = "leccion/$nivelId?$ARG_MOMENTO=antes&$ARG_EVIDENCIA=0"
     fun leccionDespues(nivelId: Int, evidenciaId: Long) = "leccion/$nivelId?$ARG_MOMENTO=despues&$ARG_EVIDENCIA=$evidenciaId"
 }

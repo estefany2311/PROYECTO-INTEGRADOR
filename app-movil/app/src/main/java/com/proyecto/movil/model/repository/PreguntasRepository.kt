@@ -22,6 +22,8 @@ interface IPreguntasRepository {
     suspend fun responderAudio(asignacionId: Long, preguntaId: Long, archivo: File): ResultadoPreguntas
     // Guarda en destino el audio que ya envió; false si no se pudo
     suspend fun descargarAudio(asignacionId: Long, preguntaId: Long, destino: File): Boolean
+    // Avisa al backend docente que la tarea quedó entregada; false si no se pudo
+    suspend fun entregar(asignacionId: Long): Boolean = false
 }
 
 class PreguntasRepository : IPreguntasRepository {
@@ -35,6 +37,12 @@ class PreguntasRepository : IPreguntasRepository {
     override suspend fun responderAudio(asignacionId: Long, preguntaId: Long, archivo: File) = llamar {
         val parte = MultipartBody.Part.createFormData("audio", archivo.name, archivo.asRequestBody("audio/wav".toMediaType()))
         api.responderAudio(asignacionId, preguntaId, parte)
+    }
+
+    override suspend fun entregar(asignacionId: Long): Boolean = try {
+        api.entregar(asignacionId).isSuccessful
+    } catch (e: Exception) {
+        false   // sin conexión: se vuelve a intentar la próxima vez que abra la tarea
     }
 
     // Con @Streaming el cuerpo se lee al copiarlo: tiene que ser fuera del hilo principal

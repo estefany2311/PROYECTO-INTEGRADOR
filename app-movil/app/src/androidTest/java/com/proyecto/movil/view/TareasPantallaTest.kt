@@ -58,12 +58,24 @@ class TareasPantallaTest {
         regla.onNodeWithText("Caminando por el campo").assertIsDisplayed()
         regla.onNodeWithText("Oralidad · Hasta el 5 dic").assertIsDisplayed()
         regla.onNodeWithText("Respondiste 1 de 3 preguntas").assertIsDisplayed()
-        regla.onNodeWithText("Pendiente").assertIsDisplayed()
+        regla.onNodeWithText("Pendiente · falta grabar").assertIsDisplayed()
         regla.onNodeWithText("Vencida").assertIsDisplayed()
         regla.onNodeWithText("Calificada · 18/20").assertIsDisplayed()
         // En orden: la más reciente primero, como llega del backend
         assertTrue(regla.onNodeWithTag("tarea_11").getUnclippedBoundsInRoot().top <
             regla.onNodeWithTag("tarea_10").getUnclippedBoundsInRoot().top)
+    }
+
+    // Una de solo preguntas: pendiente dice cuántas faltan; con todas respondidas llega entregada
+    @Test
+    fun unaDeSoloPreguntasMuestraCuantasFaltanOEntregada() {
+        val faltan = Tarea(20, "Mi cuento", "escritura", "fragmento", null, "pendiente", 3, 1, null, null, null, null, null)
+        val lista = Tarea(21, "Mi familia", "escritura", "fragmento", null, "entregada", 2, 2, null, null, null, null, null)
+        mostrar(TareasUiState.Lista(listOf(faltan, lista)))
+
+        regla.onNodeWithText("Pendiente · faltan 2 preguntas").assertIsDisplayed()
+        regla.onNodeWithText("Entregada").assertIsDisplayed()
+        regla.onNodeWithText("Tienes 1 tarea pendiente.").assertIsDisplayed()
     }
 
     @Test

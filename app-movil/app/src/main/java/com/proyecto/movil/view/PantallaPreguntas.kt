@@ -72,11 +72,12 @@ fun PantallaPreguntas(
     asignacionId: Long,
     nivelId: Int,
     onVolver: () -> Unit,
+    sinGrabacion: Boolean = false,      // tarea de solo preguntas: se entrega al responderlas todas
     viewModel: PreguntasViewModel = viewModel(),
     imagenesViewModel: ImagenesViewModel = viewModel()
 ) {
     LaunchedEffect(asignacionId) {
-        viewModel.cargar(asignacionId, nivelId)
+        viewModel.cargar(asignacionId, nivelId, sinGrabacion)
         imagenesViewModel.cargar(asignacionId)
     }
     val estado by viewModel.uiState.collectAsStateWithLifecycle()
