@@ -6,6 +6,7 @@ import com.proyecto.usuario.estudiante.dto.NivelDetalleResponse;
 import com.proyecto.usuario.estudiante.exception.NivelBloqueadoException;
 import com.proyecto.usuario.estudiante.exception.NivelNoEncontradoException;
 import com.proyecto.usuario.estudiante.model.Nivel;
+import com.proyecto.usuario.estudiante.model.ReglaDesbloqueo;
 import com.proyecto.usuario.estudiante.repository.IntentoRetoRepository;
 import com.proyecto.usuario.estudiante.repository.NivelRepository;
 import org.springframework.stereotype.Service;
@@ -74,12 +75,13 @@ public class NivelService {
 
         intentos.registrar(estudianteId, nivelId, puntos, estrellas, ahora);
 
-        // T-309: sin las estrellas mínimas no se completa ni se desbloquea nada.
-        // T-310: si ya lo había completado antes, sigue completado y con su mejor puntaje.
-        if (!reglas.aprueba(estrellas)) {
+        // T-309: sin las estrellas y los puntos de la regla del nivel (reglas_desbloqueo) no se completa
+        // ni se desbloquea nada. T-310: si ya lo había completado antes, sigue completado y con su mejor puntaje.
+        ReglaDesbloqueo regla = reglas.de(nivelId);
+        if (!regla.aprueba(estrellas, puntos)) {
             int guardados = niveles.progreso(estudianteId, nivelId).map(NivelRepository.Progreso::puntos).orElse(0);
             return new CompletarNivelResponse(nivelId, nivel.estado(), puntos, guardados, estrellas, false,
-                    reglas.estrellasMinimas(), null, null, false);
+                    regla.estrellasMinimas(), null, null, false);
         }
 
         int mejoresPuntos = niveles.marcarCompletado(estudianteId, nivelId, puntos, ahora);
@@ -89,7 +91,7 @@ public class NivelService {
         boolean recienDesbloqueado = siguiente.map(s -> niveles.desbloquear(estudianteId, s.id(), ahora)).orElse(false);
 
         return new CompletarNivelResponse(nivelId, COMPLETADO, puntos, mejoresPuntos, estrellas, true,
-                reglas.estrellasMinimas(),
+                regla.estrellasMinimas(),
                 siguiente.map(Nivel::id).orElse(null),
                 siguiente.map(Nivel::nombre).orElse(null),
                 recienDesbloqueado);

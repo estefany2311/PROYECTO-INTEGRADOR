@@ -3,7 +3,6 @@ package com.proyecto.usuario.estudiante.service;
 import com.proyecto.usuario.estudiante.dto.ConsignaNivelResponse;
 import com.proyecto.usuario.estudiante.dto.NivelDetalleResponse;
 import com.proyecto.usuario.estudiante.exception.ConsignaNoDisponibleException;
-import com.proyecto.usuario.estudiante.repository.ConsignaRepository;
 import org.springframework.stereotype.Service;
 
 @Service
@@ -12,9 +11,9 @@ public class ConsignaService {
     private static final String ESCRITURA = "escritura";
 
     private final NivelService niveles;
-    private final ConsignaRepository consignas;
+    private final ConsignaPorGrado consignas;   // según el grado del alumno; V4 como respaldo
 
-    public ConsignaService(NivelService niveles, ConsignaRepository consignas) {
+    public ConsignaService(NivelService niveles, ConsignaPorGrado consignas) {
         this.niveles = niveles;
         this.consignas = consignas;
     }
@@ -24,7 +23,7 @@ public class ConsignaService {
         if (!ESCRITURA.equals(nivel.tipoReto())) {
             throw ConsignaNoDisponibleException.noEsDeEscritura();
         }
-        return consignas.delNivel(nivelId)
+        return consignas.para(estudianteId, nivelId)
                 .map(c -> new ConsignaNivelResponse(
                         nivelId, nivel.nombre(), c.consigna(), c.pista(), c.ilustracion(), c.palabrasMinimas()))
                 .orElseThrow(ConsignaNoDisponibleException::sinConsigna);

@@ -1,6 +1,7 @@
 package com.proyecto.usuario.estudiante.service;
 
 import com.proyecto.usuario.estudiante.config.ReglasReto;
+import com.proyecto.usuario.estudiante.repository.ReglaDesbloqueoRepository;
 import com.proyecto.usuario.estudiante.model.DatosLectura;
 import com.proyecto.usuario.estudiante.model.Nivel;
 import com.proyecto.usuario.estudiante.model.ReglaPuntuacion;
@@ -42,7 +43,7 @@ class TareaEnNivelBloqueadoTest {
     void preparar() {
         nivelesRepo = mock(NivelRepository.class);
         intentos = mock(IntentoRetoRepository.class);
-        niveles = new NivelService(nivelesRepo, intentos, new ReglasReto(1),
+        niveles = new NivelService(nivelesRepo, intentos, new ReglasReto(mock(ReglaDesbloqueoRepository.class), 1),
                 Clock.fixed(Instant.parse("2026-12-01T15:00:00Z"), ZoneId.of("America/Lima")));
         // Mapa de Luana: solo el nivel 1 (lectura) está abierto; el 3 (oralidad) sigue bloqueado
         Nivel primerosPasos = new Nivel(1, 1, "Primeros pasos", "lectura", "");

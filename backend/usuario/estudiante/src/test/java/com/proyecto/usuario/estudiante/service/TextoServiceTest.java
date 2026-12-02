@@ -8,7 +8,6 @@ import com.proyecto.usuario.estudiante.exception.ConsignaNoDisponibleException;
 import com.proyecto.usuario.estudiante.exception.NivelBloqueadoException;
 import com.proyecto.usuario.estudiante.exception.TextoInvalidoException;
 import com.proyecto.usuario.estudiante.model.Consigna;
-import com.proyecto.usuario.estudiante.repository.ConsignaRepository;
 import com.proyecto.usuario.estudiante.repository.EvidenciaTextoRepository;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -31,7 +30,7 @@ class TextoServiceTest {
     private static final String TEXTO = "Mi perro es muy jugeton. Le gusta corer en el parque.";   // 11 palabras
 
     private NivelService niveles;
-    private ConsignaRepository consignas;
+    private ConsignaPorGrado consignas;
     private OrtografiaService ortografia;
     private EvidenciaTextoRepository evidencias;
     private TextoService servicio;
@@ -39,13 +38,13 @@ class TextoServiceTest {
     @BeforeEach
     void preparar() {
         niveles = mock(NivelService.class);
-        consignas = mock(ConsignaRepository.class);
+        consignas = mock(ConsignaPorGrado.class);
         ortografia = mock(OrtografiaService.class);
         evidencias = mock(EvidenciaTextoRepository.class);
         servicio = new TextoService(niveles, consignas, ortografia, evidencias, RELOJ);
 
         when(niveles.detalle(7L, 2)).thenReturn(nivel("escritura"));
-        when(consignas.delNivel(2)).thenReturn(Optional.of(consigna(10)));
+        when(consignas.para(7L, 2)).thenReturn(Optional.of(consigna(10)));
         when(ortografia.verificar(eq(7L), anyString())).thenReturn(new VerificarTextoResponse(List.of(
                 new ErrorOrtografico("jugeton", 16, 23, "tilde", "juguetón"),
                 new ErrorOrtografico("Corer", 37, 42, "ortografia", "correr")), "media", false));
@@ -70,7 +69,7 @@ class TextoServiceTest {
 
     @Test
     void siLeFaltanPalabrasNoSeEnvia() {
-        when(consignas.delNivel(2)).thenReturn(Optional.of(consigna(15)));
+        when(consignas.para(7L, 2)).thenReturn(Optional.of(consigna(15)));
 
         TextoInvalidoException e = assertThrows(TextoInvalidoException.class, () -> servicio.recibir(7L, 2, TEXTO));
         assertEquals("Te faltan 4 palabras para enviar tu texto", e.getMessage());
@@ -79,7 +78,7 @@ class TextoServiceTest {
 
     @Test
     void conUnaPalabraMenosDiceFaltaUna() {
-        when(consignas.delNivel(2)).thenReturn(Optional.of(consigna(12)));
+        when(consignas.para(7L, 2)).thenReturn(Optional.of(consigna(12)));
 
         TextoInvalidoException e = assertThrows(TextoInvalidoException.class, () -> servicio.recibir(7L, 2, TEXTO));
         assertEquals("Te falta 1 palabra para enviar tu texto", e.getMessage());
@@ -95,7 +94,7 @@ class TextoServiceTest {
 
     @Test
     void unNivelSinConsignaResponde404() {
-        when(consignas.delNivel(2)).thenReturn(Optional.empty());
+        when(consignas.para(7L, 2)).thenReturn(Optional.empty());
 
         assertThrows(ConsignaNoDisponibleException.class, () -> servicio.recibir(7L, 2, TEXTO));
     }

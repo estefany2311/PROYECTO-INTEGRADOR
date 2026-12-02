@@ -6,7 +6,6 @@ import com.proyecto.usuario.estudiante.dto.TextoRecibidoResponse;
 import com.proyecto.usuario.estudiante.exception.ConsignaNoDisponibleException;
 import com.proyecto.usuario.estudiante.exception.TextoInvalidoException;
 import com.proyecto.usuario.estudiante.model.Consigna;
-import com.proyecto.usuario.estudiante.repository.ConsignaRepository;
 import com.proyecto.usuario.estudiante.repository.EvidenciaTextoRepository;
 import org.springframework.stereotype.Service;
 
@@ -25,12 +24,12 @@ public class TextoService {
     private static final Pattern PALABRA = Pattern.compile("[\\p{L}\\p{N}]+");   // igual que el contador de la app
 
     private final NivelService niveles;
-    private final ConsignaRepository consignas;
+    private final ConsignaPorGrado consignas;   // la misma consigna que vio: mismo mínimo de palabras
     private final OrtografiaService ortografia;
     private final EvidenciaTextoRepository evidencias;
     private final Clock reloj;
 
-    public TextoService(NivelService niveles, ConsignaRepository consignas, OrtografiaService ortografia,
+    public TextoService(NivelService niveles, ConsignaPorGrado consignas, OrtografiaService ortografia,
                         EvidenciaTextoRepository evidencias, Clock reloj) {
         this.niveles = niveles;
         this.consignas = consignas;
@@ -44,7 +43,7 @@ public class TextoService {
         if (!ESCRITURA.equals(nivel.tipoReto())) {
             throw new TextoInvalidoException("Este nivel no es de escritura");
         }
-        Consigna consigna = consignas.delNivel(nivelId).orElseThrow(ConsignaNoDisponibleException::sinConsigna);
+        Consigna consigna = consignas.para(estudianteId, nivelId).orElseThrow(ConsignaNoDisponibleException::sinConsigna);
         String limpio = texto.strip();
         int palabras = contarPalabras(limpio);
         int faltan = consigna.palabrasMinimas() - palabras;
