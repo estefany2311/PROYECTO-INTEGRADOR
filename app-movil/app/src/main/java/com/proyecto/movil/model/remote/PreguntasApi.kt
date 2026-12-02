@@ -37,6 +37,10 @@ interface PreguntasApi {
         @Part audio: MultipartBody.Part
     ): Response<TareaPreguntas>
 
+    // T-389 de Noemí: marca la tarea como entregada en asignacion (idempotente)
+    @POST("api/estudiante/asignaciones/{asignacionId}/entregar")
+    suspend fun entregar(@Path("asignacionId") asignacionId: Long): Response<Unit>
+
     // El audio que el niño ya envió, para escucharlo
     @Streaming
     @GET("api/estudiante/asignaciones/{asignacionId}/preguntas/{preguntaId}/audio")

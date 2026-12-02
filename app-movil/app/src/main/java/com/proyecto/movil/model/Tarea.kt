@@ -20,10 +20,19 @@ data class Tarea(
     val esPendiente: Boolean get() = estado == PENDIENTE
     val esDeEscritura: Boolean get() = tipoReto == "escritura"
 
-    // "Pendiente", "Entregada", "Vencida" o "Calificada · 18/20"
+    // Preguntas que le faltan responder (0 si no tiene)
+    val preguntasFaltan: Int get() = (preguntasTotal - preguntasRespondidas).coerceAtLeast(0)
+
+    // "Pendiente · falta grabar", "Pendiente · faltan 2 preguntas", "Entregada", "Vencida" o "Calificada · 18/20".
+    // Las de escritura no se graban: se entregan al responder todas sus preguntas
     val textoEstado: String
         get() = when (estado) {
-            PENDIENTE -> "Pendiente"
+            PENDIENTE -> when {
+                !esDeEscritura -> "Pendiente · falta grabar"
+                preguntasFaltan == 1 -> "Pendiente · falta 1 pregunta"
+                preguntasFaltan > 1 -> "Pendiente · faltan $preguntasFaltan preguntas"
+                else -> "Pendiente"
+            }
             ENTREGADA -> "Entregada"
             VENCIDA -> "Vencida"
             CALIFICADA -> "Calificada · ${nota ?: 0}/20"

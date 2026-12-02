@@ -53,11 +53,13 @@ public class TareaService {
                 .map(f -> {
                     TareaRepository.Calificacion nota = notas.get(f.asignacionId());
                     TareaRepository.Miniatura imagen = f.esFragmento() ? imagenes.get(f.textoId()) : null;
+                    int total = f.esFragmento() ? preguntas.getOrDefault(f.textoId(), 0) : 0;
+                    int hechas = respondidas.getOrDefault(f.asignacionId(), 0);
                     return new TareaResponse(
                             f.asignacionId(), f.titulo(), f.tipoReto(), f.origen(), f.fechaLimite(),
-                            estado(f, nota, hoy),
-                            f.esFragmento() ? preguntas.getOrDefault(f.textoId(), 0) : 0,
-                            respondidas.getOrDefault(f.asignacionId(), 0),
+                            estado(f, nota, total, hechas, hoy),
+                            total,
+                            hechas,
                             nota == null ? null : nota.nota(),
                             nota == null ? null : nota.comentario(),
                             imagen == null ? null : imagen.imagenId(),
@@ -69,11 +71,14 @@ public class TareaService {
                 .toList();
     }
 
-    // Calificada si tiene nota; entregada si ya la grabó o el docente la marcó; vencida si su fecha
-    // límite es anterior a hoy en Perú (el mismo día límite todavía es pendiente)
-    static String estado(TareaRepository.Fila f, TareaRepository.Calificacion nota, LocalDate hoy) {
+    // Calificada si tiene nota. Entregada si ya la grabó, si quedó entregada en asignacion o si no tiene
+    // lectura para grabar (escritura) y ya respondió todas sus preguntas. Vencida si su fecha límite es
+    // anterior a hoy en Perú (el mismo día límite todavía es pendiente)
+    static String estado(TareaRepository.Fila f, TareaRepository.Calificacion nota,
+                         int preguntasTotal, int respondidas, LocalDate hoy) {
         if (nota != null) return TareaResponse.CALIFICADA;
         if (f.conEvidencia() || TareaResponse.ENTREGADA.equals(f.estado())) return TareaResponse.ENTREGADA;
+        if (!seGraba(f) && preguntasTotal > 0 && respondidas >= preguntasTotal) return TareaResponse.ENTREGADA;
         if (f.fechaLimite() != null && f.fechaLimite().isBefore(hoy)) return TareaResponse.VENCIDA;
         return TareaResponse.PENDIENTE;
     }
@@ -100,6 +105,11 @@ public class TareaService {
         List<NivelService.EstadoNivel> delTipo = niveles.delTipo(estudianteId, tipoReto);
         if (delTipo.isEmpty()) return Optional.empty();
         return LecturaService.nivelQueTocaJugar(delTipo).or(() -> Optional.of(delTipo.get(0).nivelId()));
+    }
+
+    // Las de escritura no tienen lectura para grabar (lecturaDeTarea las rechaza): solo preguntas
+    static boolean seGraba(TareaRepository.Fila f) {
+        return !"escritura".equals(f.tipoReto());
     }
 
     private static boolean activa(List<TareaRepository.Fila> filas, long asignacionId) {

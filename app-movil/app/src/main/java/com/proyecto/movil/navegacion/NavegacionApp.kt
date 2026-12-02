@@ -85,7 +85,7 @@ fun NavegacionApp(almacen: IAlmacenSesion = Dependencias.almacenSesion) {
                 onAbrirLeccion = { leccionId -> nav.navigate(Rutas.practica(leccionId)) },
                 onAbrirTarea = { tarea ->
                     if (tarea.esPendiente && !tarea.esDeEscritura) nav.navigate(Rutas.tarea(tarea.asignacionId))
-                    else nav.navigate(Rutas.preguntas(tarea.asignacionId, 0))
+                    else nav.navigate(Rutas.preguntas(tarea.asignacionId, 0, sinGrabacion = tarea.esDeEscritura))
                 },
                 // T-208: vuelve a "¿Quién eres?" del mismo salón para que entre otro niño
                 onSalir = { codigoAula ->
@@ -211,12 +211,14 @@ fun NavegacionApp(almacen: IAlmacenSesion = Dependencias.almacenSesion) {
             Rutas.PREGUNTAS,
             arguments = listOf(
                 navArgument(Rutas.ARG_ASIGNACION) { type = NavType.LongType },
-                navArgument(Rutas.ARG_NIVEL) { type = NavType.IntType; defaultValue = 0 }
+                navArgument(Rutas.ARG_NIVEL) { type = NavType.IntType; defaultValue = 0 },
+                navArgument(Rutas.ARG_SIN_GRABACION) { type = NavType.BoolType; defaultValue = false }
             )
         ) { entrada ->
             PantallaPreguntas(
                 asignacionId = entrada.arguments?.getLong(Rutas.ARG_ASIGNACION) ?: 0L,
                 nivelId = entrada.nivelId(),
+                sinGrabacion = entrada.arguments?.getBoolean(Rutas.ARG_SIN_GRABACION) ?: false,
                 onVolver = { nav.popBackStack() }
             )
         }

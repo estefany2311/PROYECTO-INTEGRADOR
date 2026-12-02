@@ -44,7 +44,8 @@ sealed class PreguntasUiState {
 }
 
 // Preguntas de un fragmento: responder escribiendo o con audio, corregir, ver la nota.
-// Responder no entrega la tarea: eso lo hace la lectura al terminar (POST /entregar)
+// Una tarea con lectura se entrega al grabarla (POST /entregar desde la espera). Una sin lectura para
+// grabar (escritura) se entrega aquí, cuando quedan respondidas todas sus preguntas
 class PreguntasViewModel(
     private val preguntas: IPreguntasRepository = PreguntasRepository(),
     private val lecturas: ILecturaRepository = LecturaRepository(),
@@ -58,6 +59,8 @@ class PreguntasViewModel(
 
     private var asignacionId = 0L
     private var nivelId = 0
+    private var sinGrabacion = false
+    private var entregada = false          // ya se avisó al backend docente en esta pantalla
     private var reloj: Job? = null
 
     private val lista: PreguntasUiState.Lista? get() = _uiState.value as? PreguntasUiState.Lista
@@ -65,9 +68,11 @@ class PreguntasViewModel(
         lista?.let { _uiState.value = cambio(it) }
     }
 
-    fun cargar(asignacionId: Long, nivelId: Int) {
+    // sinGrabacion: la tarea no tiene lectura para grabar (escritura), solo preguntas
+    fun cargar(asignacionId: Long, nivelId: Int, sinGrabacion: Boolean = false) {
         this.asignacionId = asignacionId
         this.nivelId = nivelId
+        this.sinGrabacion = sinGrabacion
         _uiState.value = PreguntasUiState.Cargando
         viewModelScope.launch {
             _uiState.value = when (val r = preguntas.tarea(asignacionId)) {
@@ -75,6 +80,8 @@ class PreguntasViewModel(
                 is ResultadoPreguntas.Error -> PreguntasUiState.Error(r.mensaje)
                 ResultadoPreguntas.SinConexion -> PreguntasUiState.Error(MENSAJE_SIN_INTERNET_CARGAR)
             }
+            // Si ya las había respondido todas (por ejemplo, sin internet al entregar), se entrega ahora
+            entregarSiCompleta()
             // El texto del fragmento viene del backend estudiante; si falla, igual se ven las preguntas.
             // Desde la pestaña Tareas no hay nivel (0): se pide por la tarea (solo si sigue pendiente)
             val texto = if (nivelId > 0) lecturas.obtenerLectura(nivelId) else lecturas.obtenerLecturaDeTarea(asignacionId)
@@ -82,7 +89,16 @@ class PreguntasViewModel(
         }
     }
 
-    fun reintentar() = cargar(asignacionId, nivelId)
+    fun reintentar() = cargar(asignacionId, nivelId, sinGrabacion)
+
+    // Solo las de escritura, abiertas y con todas sus preguntas respondidas. Es idempotente en el
+    // backend docente, pero se pide una sola vez por pantalla. Si falla no se avisa al niño
+    private suspend fun entregarSiCompleta() {
+        val tarea = lista?.tarea ?: return
+        val resumen = tarea.resumen()
+        if (!sinGrabacion || entregada || !tarea.abierta || resumen.total == 0 || resumen.faltan > 0) return
+        entregada = preguntas.entregar(asignacionId)
+    }
 
     fun escribir(preguntaId: Long, texto: String) = actualizar {
         it.copy(borradores = it.borradores + (preguntaId to texto.take(MAXIMO_CARACTERES)), avisos = it.avisos - preguntaId)
@@ -189,6 +205,7 @@ class PreguntasViewModel(
                             avisos = it.avisos + (preguntaId to AvisoPregunta(MENSAJE_ENVIADA, false))
                         )
                     }
+                    entregarSiCompleta()
                 }
                 // 409: venció el plazo o ya la calificó. Se bloquea todo con el motivo de su backend
                 is ResultadoPreguntas.Error -> actualizar {
