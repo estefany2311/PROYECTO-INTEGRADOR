@@ -19,9 +19,10 @@ Plataforma educativa gamificada para que niñas y niños de primaria de escuelas
 6. [Funcionalidades de la app](#funcionalidades-de-la-app)
 7. [Cómo ejecutarlo](#cómo-ejecutarlo)
 8. [Pruebas e integración continua](#pruebas-e-integración-continua)
-9. [Metodología y equipo](#metodología-y-equipo)
-10. [Mejoras futuras](#mejoras-futuras)
-11. [Capturas](#capturas)
+9. [Documentación](#documentación)
+10. [Metodología y equipo](#metodología-y-equipo)
+11. [Mejoras futuras](#mejoras-futuras)
+12. [Capturas](#capturas)
 
 ---
 
@@ -287,6 +288,17 @@ Si se desconecta el cable, hay que repetir los `adb reverse`.
 | `admin-api` | `manage.py check`, revisión de migraciones pendientes y `manage.py test` con Python 3.13 |
 | `admin-web` y `docente-web` | `npm ci`, lint y build con Node 22 |
 | `mobile` | Pruebas unitarias (`testDebugUnitTest`) y compilación del APK (`assembleDebug`) |
+
+---
+
+## Documentación
+
+| Documento | Contenido |
+|---|---|
+| [Modelo entidad-relación](docs/diagramas/mer.md) | Todas las tablas de la base, sus relaciones y qué módulo es dueño de cada una. |
+| [Arquitectura](docs/diagramas/arquitectura.md) | App móvil, portales web, los tres backends con sus puertos, el servicio de voz y la base en Neon. |
+| [Diagrama de Gantt](docs/diagramas/gantt.md) | Planificación de los sprints del proyecto. |
+| [Guía de despliegue](docs/DESPLIEGUE.md) | Cómo instalar todo en un servidor: requisitos, variables de entorno, Nginx, APK de producción y Docker. |
 
 ---
 
