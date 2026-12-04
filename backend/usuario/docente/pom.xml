@@ -30,23 +30,27 @@
 		<java.version>21</java.version>
 	</properties>
 	<dependencies>
+		<!-- Spring Data JPA: conecta las clases Java con las tablas -->
 		<dependency>
 			<groupId>org.springframework.boot</groupId>
 			<artifactId>spring-boot-starter-data-jpa</artifactId>
 		</dependency>
+		<!-- Flyway: versiona y crea las tablas de la base de datos (V1 a V26) -->
 		<dependency>
 			<groupId>org.springframework.boot</groupId>
 			<artifactId>spring-boot-starter-flyway</artifactId>
 		</dependency>
+		<!-- Validation: revisa que los datos que llegan sean válidos -->
 		<dependency>
 			<groupId>org.springframework.boot</groupId>
 			<artifactId>spring-boot-starter-validation</artifactId>
 		</dependency>
+		<!-- Spring Web: crea las rutas de la API -->
 		<dependency>
 			<groupId>org.springframework.boot</groupId>
 			<artifactId>spring-boot-starter-webmvc</artifactId>
 		</dependency>
-		<!-- T-199: Swagger UI y OpenAPI del módulo Docente (Spring Boot 4) -->
+		<!-- T-199: Swagger: documenta las rutas en /swagger-ui.html (Spring Boot 4) -->
 		<dependency>
 			<groupId>org.springdoc</groupId>
 			<artifactId>springdoc-openapi-starter-webmvc-ui</artifactId>
@@ -57,11 +61,13 @@
 			<artifactId>flyway-database-postgresql</artifactId>
 		</dependency>
 
+		<!-- PostgreSQL: el driver que conecta con la base de datos en Neon -->
 		<dependency>
 			<groupId>org.postgresql</groupId>
 			<artifactId>postgresql</artifactId>
 			<scope>runtime</scope>
 		</dependency>
+		<!-- Lombok: reduce el código repetido (getters, constructores) -->
 		<dependency>
 			<groupId>org.projectlombok</groupId>
 			<artifactId>lombok</artifactId>
@@ -87,12 +93,12 @@
 			<artifactId>spring-boot-starter-webmvc-test</artifactId>
 			<scope>test</scope>
 		</dependency>
-        <!-- T-186: solo BCrypt para guardar el PIN cifrado (NO es el starter de Security: ese bloquearía tus APIs) -->
+        <!-- T-186: cifra el PIN con BCrypt y verifica las contraseñas de Daniela (NO es el starter de Security: ese bloquearía tus APIs) -->
         <dependency>
             <groupId>org.springframework.security</groupId>
             <artifactId>spring-security-crypto</artifactId>
         </dependency>
-        <!-- Biblioteca: sacar el texto de las páginas de los libros en PDF -->
+        <!-- Biblioteca: Apache PDFBox lee el texto y las hojas de los PDF de los libros -->
         <dependency>
             <groupId>org.apache.pdfbox</groupId>
             <artifactId>pdfbox</artifactId>
